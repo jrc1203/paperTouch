@@ -1,0 +1,37 @@
+# Viewer architecture
+
+The UI depends on a document engine interface, not on a specific PDF library.
+The first implementation is PDF.js; a future EPUB engine can implement the
+same interface without changing toolbar or page-list code.
+
+## DocumentEngine
+
+- `load(data, options)` — parse bytes and return document metadata.
+- `getPageCount()` — return the total number of pages.
+- `getPageSize(pageNumber, scale, rotation)` — return rendered dimensions.
+- `renderPage(pageNumber, canvas, options)` — draw one page into a canvas.
+- `renderThumbnail(pageNumber, canvas, options)` — draw a small page preview.
+- `getOutline()` — return a tree of labels and destinations.
+- `getPageLinks(pageNumber, options)` — return positioned links and page targets.
+- `search(query)` — return page and match locations.
+- `renderTextLayer(pageNumber, container, options)` — create selectable text.
+- `getMetadata()` — return title, author, dates, and related document fields.
+- `destroy()` — cancel tasks and release document resources.
+
+PDF.js page numbers are one-based in this adapter. Later UI stages should use
+the interface above and keep PDF.js-specific objects inside the adapter.
+
+Stage 1 implements loading, page count, dimensions, canvas rendering, metadata,
+and cleanup. Stage 2 adds zoom and rotation. Stage 3 implements outlines,
+links, thumbnails, search, and a selectable text layer through this interface.
+The viewer code uses only DocumentEngine methods and does not import PDF.js.
+Stage 4 adds printing from page canvases, downloading the buffered original,
+presentation mode, and a two-page layout. The print scale adapts to document
+length to keep total raster memory bounded.
+
+Search returns page numbers and character ranges within text items. The viewer
+measures those ranges in the same text layer used for selection. A page jump
+starts rendering at its destination. Leaving a page cancels its work and
+releases its canvas. Page, text, or link errors during reading stay in the
+extension. Native fallback is available for documents that fail to open and
+through the toolbar button.

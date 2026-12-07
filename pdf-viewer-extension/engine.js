@@ -1,0 +1,159 @@
+// Keeps PDF.js objects behind the small engine interface used by the UI.
+import * as pdfjs from './vendor/pdfjs/pdf.mjs';
+
+pdfjs.GlobalWorkerOptions.workerSrc =
+    chrome.runtime.getURL('vendor/pdfjs/pdf.worker.mjs');
+
+export class PdfJsEngine {
+  constructor() {
+    this.document = null;
+    this.textCache = new Map();
+  }
+
+  async load(data) {
+    const loadingTask = pdfjs.getDocument({data: new Uint8Array(data)});
+    this.document = await loadingTask.promise;
+    return this.getMetadata();
+  }
+
+  getPageCount() {
+    return this.document.numPages;
+  }
+
+  async getPageSize(pageNumber, scale = 1, rotation = 0) {
+    const page = await this.document.getPage(pageNumber);
+    const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
+    return {width: viewport.width, height: viewport.height};
+  }
+
+  async renderPage(pageNumber, canvas, {scale = 1, rotation = 0, signal} = {}) {
+    const page = await this.document.getPage(pageNumber);
+    signal?.throwIfAborted();
+    const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
+    const baseViewport = page.getViewport({scale: 1});
+    const context = canvas.getContext('2d', {alpha: false});
+    // Preserve the displayed dimensions while limiting the backing bitmap.
+    const ratio = Math.min(1, 4096 / viewport.width, 4096 / viewport.height,
+        Math.sqrt(8_000_000 / (viewport.width * viewport.height)));
+    canvas.width = Math.ceil(viewport.width * ratio);
+    canvas.height = Math.ceil(viewport.height * ratio);
+    const task = page.render({canvasContext: context, viewport,
+      transform: [ratio, 0, 0, ratio, 0, 0]});
+    return {
+      task,
+      width: viewport.width,
+      height: viewport.height,
+      baseWidth: baseViewport.width,
+      baseHeight: baseViewport.height,
+    };
+  }
+
+  async getOutline() {
+    const outline = await this.document.getOutline() || [];
+    const convertItems = async items => Promise.all(items.map(async item => ({
+      title: item.title,
+      pageNumber: await this.resolveDestination(item.dest),
+      children: await convertItems(item.items || []),
+    })));
+    return convertItems(outline);
+  }
+
+  async resolveDestination(destination) {
+    if (!destination) return null;
+    const resolved = typeof destination === 'string' ?
+        await this.document.getDestination(destination) : destination;
+    const target = resolved?.[0];
+    if (target == null) return null;
+    try {
+      const index = Number.isInteger(target) ? target : await this.document.getPageIndex(target);
+      return index >= 0 && index < this.document.numPages ? index + 1 : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async getPageLinks(pageNumber, {scale = 1.25, rotation = 0} = {}) {
+    const page = await this.document.getPage(pageNumber);
+    const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
+    const annotations = await page.getAnnotations({intent: 'display'});
+    return Promise.all(annotations
+        .filter(item => item.annotationType === pdfjs.AnnotationType.LINK)
+        .map(async item => {
+          const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(item.rect);
+          return {
+            rect: {left: Math.min(x1, x2), top: Math.min(y1, y2),
+              width: Math.abs(x2 - x1), height: Math.abs(y2 - y1)},
+            url: item.url || item.unsafeUrl || null,
+            pageNumber: await this.resolveDestination(item.dest),
+          };
+        }));
+  }
+
+  async renderTextLayer(pageNumber, container, {scale = 1.25, rotation = 0, signal} = {}) {
+    const page = await this.document.getPage(pageNumber);
+    signal?.throwIfAborted();
+    const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
+    container.style.setProperty('--total-scale-factor', viewport.scale * viewport.userUnit);
+    const layer = new pdfjs.TextLayer({
+      textContentSource: page.streamTextContent(),
+      container,
+      viewport,
+    });
+    const ready = layer.render();
+    return {layer, ready};
+  }
+
+  async search(query, {signal} = {}) {
+    const needle = query.trim().replace(/\s+/g, ' ');
+    if (!needle) return [];
+    const pattern = new RegExp(RegExp.escape(needle), 'giu');
+    const matches = [];
+    for (let pageNumber = 1; pageNumber <= this.document.numPages; pageNumber++) {
+      signal?.throwIfAborted();
+      let cached = this.textCache.get(pageNumber);
+      if (!cached) {
+        const page = await this.document.getPage(pageNumber);
+        const content = await page.getTextContent();
+        signal?.throwIfAborted();
+        const items = content.items.filter(item => typeof item.str === 'string');
+        let text = '';
+        const ranges = [];
+        let cursor = 0;
+        for (let index = 0; index < items.length; index++) {
+          const item = items[index];
+          ranges.push({index, start: cursor, end: cursor + item.str.length});
+          text += item.str + (item.hasEOL ? ' ' : '');
+          cursor = text.length;
+        }
+        cached = {text, ranges};
+        this.textCache.set(pageNumber, cached);
+      }
+      const {text, ranges} = cached;
+      for (const match of text.matchAll(pattern)) {
+        const end = match.index + match[0].length;
+        const segments = ranges.filter(range =>
+          range.start < end && range.end > match.index && range.start < range.end)
+          .map(range => ({index: range.index, start: Math.max(0, match.index - range.start),
+            end: Math.min(end, range.end) - range.start}));
+        if (segments.length) matches.push({pageNumber, segments});
+      }
+    }
+    return matches;
+  }
+
+  async renderThumbnail(pageNumber, canvas, options) {
+    return this.renderPage(pageNumber, canvas, {...options, scale: 0.18});
+  }
+
+  async getMetadata() {
+    const result = await this.document.getMetadata();
+    return {...result.info, pageCount: this.document.numPages};
+  }
+
+  async destroy() {
+    if (this.document) {
+      await this.document.destroy();
+      this.document = null;
+    }
+  }
+}

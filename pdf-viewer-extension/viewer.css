@@ -1,0 +1,100 @@
+:root { color-scheme: light; font: 14px Arial, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; display: flex; flex-direction: column;
+  overflow: hidden; background: #343434; color: #202124; }
+.toolbar {
+  position: sticky; top: 0; z-index: 2; min-height: 56px; padding: 0 12px;
+  display: flex; align-items: center; gap: 14px; overflow-x: auto;
+  background: #323639; color: #f1f3f4; box-shadow: 0 1px 4px #0006;
+}
+.document-title { flex: 1 1 220px; min-width: 90px; overflow: hidden; white-space: nowrap;
+  text-overflow: ellipsis; font-size: 14px; font-weight: 500; }
+.tool-group { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; color: #e8eaed; }
+button { border: 0; border-radius: 4px; padding: 7px 9px; color: #e8eaed;
+  background: transparent; cursor: pointer; white-space: nowrap; }
+button:hover { background: #5f6368; }
+button:focus-visible, input:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 1px; }
+.icon-button { width: 32px; height: 32px; padding: 0; font-size: 20px; }
+input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
+  background: #202124; color: #f1f3f4; text-align: center; }
+#page-number { width: 44px; }
+#zoom-value { width: 54px; }
+#status { flex: 0 1 auto; min-width: 56px; color: #c4c7c5; white-space: nowrap; }
+.workspace { display: flex; flex: 1; min-height: 0; }
+#sidebar { flex: 0 0 230px; overflow: auto; background: #292a2d; color: #e8eaed; }
+.sidebar-tabs { position: sticky; top: 0; display: flex; background: #292a2d; z-index: 1; }
+.sidebar-tabs button { flex: 1; border-radius: 0; padding: 12px 4px; }
+.sidebar-tabs button[aria-pressed="true"] { border-bottom: 2px solid #8ab4f8; }
+#thumbnail-panel, #outline-panel { padding: 10px 8px; }
+.thumbnail-item { display: block; width: 100%; margin: 0 auto 10px; padding: 6px;
+  color: #e8eaed; text-align: center; }
+.thumbnail-preview { display: grid; place-items: center; height: 144px; margin-bottom: 4px; }
+.thumbnail-preview canvas { display: block; max-width: 100%; max-height: 144px; object-fit: contain;
+  background: white; box-shadow: 0 1px 4px #0008; }
+.outline-item { display: block; width: 100%; padding: 7px 8px; overflow: hidden;
+  text-align: left; text-overflow: ellipsis; }
+#find-bar { position: sticky; top: 56px; z-index: 2; display: flex; gap: 6px;
+  align-items: center; padding: 7px 12px; background: #f1f3f4; box-shadow: 0 1px 4px #0005; }
+#find-query { width: min(380px, 55vw); background: white; color: #202124; text-align: left; padding: 0 8px; }
+#find-count { min-width: 56px; color: #5f6368; text-align: center; }
+#find-bar button { color: #3c4043; }
+#find-bar button:hover { background: #dadce0; }
+#pages { flex: 1; min-width: 0; height: 100%; padding: 18px 24px 40px; overflow: auto; }
+#pages.two-page { display: grid; grid-template-columns: repeat(2, max-content);
+  align-content: start; justify-content: center; column-gap: 18px; }
+.presentation .toolbar, .presentation #find-bar, .presentation #sidebar { display: none !important; }
+.presentation .workspace { height: 100dvh; }
+.presentation #pages { height: 100%; }
+.presentation .page { margin-bottom: 0; }
+@media print {
+  body { display: block; height: auto; overflow: visible; background: white; }
+  .toolbar, #find-bar, #sidebar { display: none !important; }
+  .workspace, #pages { display: block; height: auto; overflow: visible; padding: 0; }
+  .page { width: auto !important; height: auto !important; margin: 0; box-shadow: none;
+    break-after: page; page-break-after: always; }
+  .page:last-child { break-after: auto; page-break-after: auto; }
+  .page canvas { width: 100% !important; height: auto !important; }
+  .textLayer, .linkLayer, .matchLayer, .page-number { display: none !important; }
+}
+.page {
+  position: relative; width: max-content; min-width: 1px; margin: 0 auto 18px;
+  background: #fff; box-shadow: 0 2px 10px #0008; contain: layout paint;
+  scroll-margin-top: 70px;
+}
+.page canvas { position: relative; z-index: 0; display: block; width: 100%; height: 100%; }
+.textLayer, .linkLayer, .matchLayer { position: absolute; inset: 0; overflow: hidden; }
+/* Text positioning adapted from PDF.js web/text_layer_builder.css.
+ * Copyright 2014 Mozilla Foundation
+ * SPDX-License-Identifier: Apache-2.0
+ * License text: vendor/pdfjs/LICENSE
+ */
+.textLayer { z-index: 2; line-height: 1; transform-origin: 0 0; user-select: text;
+  --scale-round-x: 1px; --scale-round-y: 1px; }
+.textLayer span, .textLayer br { position: absolute; color: transparent; white-space: pre;
+  cursor: text; transform-origin: 0 0; user-select: text;
+  font-size: calc(var(--total-scale-factor) * var(--min-font-size, 1) * var(--font-height, 0px));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size, 1))); }
+.textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.textLayer[data-main-rotation="180"] { transform: translate(100%, 100%) rotate(180deg); }
+.textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+.textLayer ::selection { background: rgb(80 140 255 / 45%); }
+.linkLayer { z-index: 3; pointer-events: none; }
+.pdf-link { position: absolute; pointer-events: auto; }
+.pdf-link:hover { background: rgb(80 140 255 / 12%); outline: 1px solid rgb(80 140 255 / 40%); }
+.matchLayer { z-index: 1; pointer-events: none; }
+.search-hit { position: absolute; background: rgb(255 220 0 / 45%); }
+.search-hit.current { background: rgb(255 145 0 / 60%); outline: 1px solid #d87800; }
+.page-number { position: absolute; right: 8px; top: 8px; padding: 3px 6px;
+  background: #202124aa; color: white; border-radius: 3px; font-size: 11px; }
+.error { max-width: 720px; margin: 48px auto; padding: 20px; color: #fff; }
+[hidden] { display: none !important; }
+@media (max-width: 980px) {
+  .document-title { flex: 0 0 130px; }
+  .toolbar { gap: 6px; }
+  #status { display: none; }
+}
+@media (max-width: 620px) {
+  #sidebar { flex-basis: 170px; }
+  #pages { padding-left: 10px; padding-right: 10px; }
+  #find-bar { top: 56px; }
+}

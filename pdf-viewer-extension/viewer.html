@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PDF Reader</title>
+    <link rel="stylesheet" href="viewer.css">
+    <script type="module" src="viewer.js"></script>
+  </head>
+  <body>
+    <header class="toolbar">
+      <strong id="title" class="document-title">PDF Reader</strong>
+      <button id="toggle-sidebar" class="icon-button" type="button" title="Show or hide sidebar" aria-label="Show or hide sidebar">☰</button>
+      <div class="tool-group page-tools" aria-label="Page navigation">
+        <input id="page-number" type="number" min="1" value="1" aria-label="Page number">
+        <span>/ <span id="page-count">—</span></span>
+      </div>
+      <div class="tool-group zoom-tools" aria-label="Zoom controls">
+        <button id="zoom-out" class="icon-button" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+        <input id="zoom-value" type="number" min="25" max="500" step="10" value="100" aria-label="Zoom percentage">
+        <span>%</span>
+        <button id="zoom-in" class="icon-button" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+        <button id="fit-width" type="button">Fit width</button>
+        <button id="fit-page" type="button">Fit page</button>
+      </div>
+      <div class="tool-group rotate-tools" aria-label="Rotate page">
+        <button id="rotate-left" class="icon-button" type="button" title="Rotate counterclockwise" aria-label="Rotate counterclockwise">↶</button>
+        <button id="rotate-right" class="icon-button" type="button" title="Rotate clockwise" aria-label="Rotate clockwise">↷</button>
+      </div>
+      <button id="two-page" type="button" aria-pressed="false">Two page</button>
+      <button id="presentation" type="button">Present</button>
+      <button id="print" type="button">Print</button>
+      <button id="download" type="button">Download</button>
+      <button id="show-find" type="button" aria-label="Find in document">Find</button>
+      <span id="status" role="status">Waiting for a PDF…</span>
+      <button id="fallback" type="button" hidden>Open in Chrome Viewer</button>
+    </header>
+    <section id="find-bar" aria-label="Find in document" hidden>
+      <input id="find-query" type="search" placeholder="Find in document" aria-label="Find in document">
+      <span id="find-count" aria-live="polite">0 / 0</span>
+      <button id="find-previous" type="button" aria-label="Previous match">↑</button>
+      <button id="find-next" type="button" aria-label="Next match">↓</button>
+      <button id="close-find" type="button" aria-label="Close search">×</button>
+    </section>
+    <div class="workspace">
+      <aside id="sidebar" aria-label="Document navigation" hidden>
+        <nav class="sidebar-tabs" aria-label="Sidebar panels">
+          <button id="show-thumbnails" type="button" aria-pressed="true">Thumbnails</button>
+          <button id="show-outline" type="button" aria-pressed="false">Outline</button>
+        </nav>
+        <div id="thumbnail-panel"></div>
+        <div id="outline-panel" hidden></div>
+      </aside>
+      <main id="pages" aria-label="PDF pages"></main>
+    </div>
+  </body>
+</html>

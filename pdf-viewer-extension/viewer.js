@@ -1,0 +1,641 @@
+import {PdfJsEngine} from './engine.js';
+
+const list = document.querySelector('#pages');
+const status = document.querySelector('#status');
+const title = document.querySelector('#title');
+const fallbackButton = document.querySelector('#fallback');
+const sidebar = document.querySelector('#sidebar');
+const thumbnailPanel = document.querySelector('#thumbnail-panel');
+const outlinePanel = document.querySelector('#outline-panel');
+const findBar = document.querySelector('#find-bar');
+const findQuery = document.querySelector('#find-query');
+const findCount = document.querySelector('#find-count');
+const pageNumberInput = document.querySelector('#page-number');
+const pageCountLabel = document.querySelector('#page-count');
+const zoomInput = document.querySelector('#zoom-value');
+const records = new Map();
+const activeRenders = new Map();
+const visiblePages = new Set();
+const thumbnailCanvases = new Map();
+let searchMatches = [];
+let searchIndex = -1;
+let searchTimer;
+let searchController;
+let matchesByPage = new Map();
+let engine;
+let fallbackAvailable = false;
+let currentPage = 1;
+let zoom = 1;
+let rotation = 0;
+let originalBytes;
+let fileName = 'document.pdf';
+let fitWidthEnabled = false;
+let printRunning = false;
+const BASE_SCALE = 1.25;
+
+fallbackButton.addEventListener('click', () => fallbackToChrome());
+
+function showFailure(message) {
+  status.textContent = message;
+  fallbackButton.hidden = !fallbackAvailable;
+}
+
+async function fallbackToChrome() {
+  if (fallbackAvailable) {
+    await chrome.mimeHandler.abortAndFallbackToNativeHandler();
+  }
+}
+
+function renderPage(pageElement) {
+  const existing = activeRenders.get(pageElement);
+  if (existing) return existing.ready;
+  const {pageNumber} = records.get(pageElement);
+  const canvas = document.createElement('canvas');
+  const textContainer = document.createElement('div');
+  textContainer.className = 'textLayer';
+  const linkContainer = document.createElement('div');
+  linkContainer.className = 'linkLayer';
+  const highlights = document.createElement('div');
+  highlights.className = 'matchLayer';
+  highlights.setAttribute('aria-hidden', 'true');
+  pageElement.prepend(canvas);
+  pageElement.append(highlights, textContainer, linkContainer);
+  const active = {canvas, textContainer, linkContainer, highlights,
+    controller: new AbortController()};
+  activeRenders.set(pageElement, active);
+  active.ready = paintPage(pageElement, pageNumber, active);
+  return active.ready;
+}
+
+async function paintPage(pageElement, pageNumber, active) {
+  const {signal} = active.controller;
+  const options = {scale: BASE_SCALE * zoom, rotation, signal};
+  try {
+    const rendered = await engine.renderPage(pageNumber, active.canvas, options);
+    active.renderTask = rendered.task;
+    if (signal.aborted) rendered.task.cancel();
+    const painted = rendered.task.promise;
+    if (signal.aborted) {
+      await painted;
+      return;
+    }
+    records.get(pageElement).dimensions = {
+      width: rendered.baseWidth,
+      height: rendered.baseHeight,
+    };
+    pageElement.style.width = `${rendered.width}px`;
+    pageElement.style.height = `${rendered.height}px`;
+    const textReady = engine.renderTextLayer(pageNumber, active.textContainer, options)
+        .then(async ({layer, ready}) => {
+          active.textLayer = layer;
+          if (signal.aborted) layer.cancel();
+          await ready;
+          if (!signal.aborted) {
+            active.textDivs = layer.textDivs;
+            applyHighlights(pageElement);
+          }
+        }).catch(error => reportLayerError(signal, 'text', error));
+    const linksReady = engine.getPageLinks(pageNumber, options).then(links => {
+      if (!signal.aborted) drawLinks(active.linkContainer, links);
+    }).catch(error => reportLayerError(signal, 'links', error));
+    await Promise.all([painted, textReady, linksReady]);
+  } catch (error) {
+    if (signal.aborted || error.name === 'RenderingCancelledException') return;
+    releasePage(pageElement);
+    showFailure('Could not render page ' + pageNumber + '. Revisit the page to retry.');
+    console.error('PDF page render failed', error);
+  }
+}
+
+function reportLayerError(signal, layer, error) {
+  if (!signal.aborted) console.warn('Could not load PDF ' + layer, error);
+}
+
+function releasePage(pageElement) {
+  const active = activeRenders.get(pageElement);
+  if (!active) return;
+  active.controller.abort();
+  active.renderTask?.cancel();
+  active.textLayer?.cancel();
+  active.canvas.width = 0;
+  active.canvas.height = 0;
+  active.canvas.remove();
+  active.textContainer.remove();
+  active.linkContainer.remove();
+  active.highlights.remove();
+  activeRenders.delete(pageElement);
+}
+
+function drawLinks(container, links) {
+  for (const link of links) {
+    const anchor = document.createElement('a');
+    anchor.className = 'pdf-link';
+    anchor.style.cssText = `left:${link.rect.left}px;top:${link.rect.top}px;width:${link.rect.width}px;height:${link.rect.height}px`;
+    if (link.url) {
+      try {
+        const url = new URL(link.url);
+        if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) continue;
+        anchor.href = url.href;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+      } catch { continue; }
+    } else if (link.pageNumber) {
+      anchor.href = `#page=${link.pageNumber}`;
+      anchor.addEventListener('click', event => {
+        event.preventDefault();
+        goToPage(link.pageNumber);
+      });
+    } else continue;
+    container.append(anchor);
+  }
+}
+
+function applyHighlights(page) {
+  const active = activeRenders.get(page);
+  if (!active?.textDivs) return;
+  const bounds = page.getBoundingClientRect();
+  const boxes = document.createDocumentFragment();
+  for (const match of matchesByPage.get(records.get(page).pageNumber) || []) {
+    for (const segment of match.segments) {
+      const node = active.textDivs[segment.index]?.firstChild;
+      if (!node || segment.end > node.length) continue;
+      const range = document.createRange();
+      range.setStart(node, segment.start);
+      range.setEnd(node, segment.end);
+      for (const rect of range.getClientRects()) {
+        if (!rect.width || !rect.height) continue;
+        const box = document.createElement('span');
+        box.className = 'search-hit';
+        if (match === searchMatches[searchIndex]) box.classList.add('current');
+        box.style.left = (rect.left - bounds.left) + 'px';
+        box.style.top = (rect.top - bounds.top) + 'px';
+        box.style.width = rect.width + 'px';
+        box.style.height = rect.height + 'px';
+        boxes.append(box);
+      }
+    }
+  }
+  active.highlights.replaceChildren(boxes);
+}
+
+async function navigateMatch(index) {
+  if (!searchMatches.length) return;
+  searchIndex = (index + searchMatches.length) % searchMatches.length;
+  const match = searchMatches[searchIndex];
+  const page = goToPage(match.pageNumber);
+  findCount.textContent = `${searchIndex + 1} / ${searchMatches.length}`;
+  for (const page of activeRenders.keys()) applyHighlights(page);
+  const active = activeRenders.get(page);
+  await active?.ready;
+  if (findBar.hidden || searchMatches[searchIndex] !== match ||
+      activeRenders.get(page) !== active) return;
+  active?.highlights.querySelector('.current')?.scrollIntoView({block: 'center', inline: 'nearest'});
+}
+
+async function runSearch(signal) {
+  const query = findQuery.value.trim();
+  if (!query || !records.size) return;
+  findCount.textContent = 'Searching…';
+  const results = await engine.search(query, {signal});
+  if (signal.aborted) return;
+  searchMatches = results;
+  for (const match of results) {
+    if (!matchesByPage.has(match.pageNumber)) matchesByPage.set(match.pageNumber, []);
+    matchesByPage.get(match.pageNumber).push(match);
+  }
+  searchIndex = searchMatches.length ? 0 : -1;
+  findCount.textContent = searchMatches.length ? `1 / ${searchMatches.length}` : '0 / 0';
+  for (const page of activeRenders.keys()) applyHighlights(page);
+  if (searchIndex >= 0) await navigateMatch(0);
+}
+
+function resetSearch() {
+  clearTimeout(searchTimer);
+  searchController?.abort();
+  searchMatches = [];
+  matchesByPage.clear();
+  searchIndex = -1;
+  findCount.textContent = '0 / 0';
+  for (const page of activeRenders.keys()) applyHighlights(page);
+}
+
+async function renderThumbnail(button) {
+  if (thumbnailCanvases.has(button)) return;
+  const canvas = document.createElement('canvas');
+  const controller = new AbortController();
+  const active = {canvas, controller};
+  thumbnailCanvases.set(button, active);
+  button.firstElementChild.append(canvas);
+  try {
+    const result = await engine.renderThumbnail(Number(button.dataset.pageNumber),
+        canvas, {signal: controller.signal});
+    active.task = result.task;
+    if (controller.signal.aborted) active.task.cancel();
+    await active.task.promise;
+  } catch (error) {
+    if (!controller.signal.aborted) console.warn('PDF thumbnail failed', error);
+    if (thumbnailCanvases.get(button) === active) releaseThumbnail(button);
+  }
+}
+
+function releaseThumbnail(button) {
+  const active = thumbnailCanvases.get(button);
+  if (!active) return;
+  active.controller.abort();
+  active.task?.cancel();
+  active.canvas.width = 0;
+  active.canvas.height = 0;
+  active.canvas.remove();
+  thumbnailCanvases.delete(button);
+}
+
+const thumbnailObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (entry.isIntersecting) renderThumbnail(entry.target);
+    else releaseThumbnail(entry.target);
+  }
+}, {root: sidebar, rootMargin: '250px 0px'});
+
+function setSidebarTab(outline) {
+  thumbnailPanel.hidden = outline;
+  outlinePanel.hidden = !outline;
+  document.querySelector('#show-thumbnails').setAttribute('aria-pressed', String(!outline));
+  document.querySelector('#show-outline').setAttribute('aria-pressed', String(outline));
+}
+
+function addOutline(items, parent, depth = 0) {
+  for (const item of items) {
+    const button = document.createElement('button');
+    button.className = 'outline-item';
+    button.style.paddingLeft = `${8 + depth * 14}px`;
+    button.textContent = item.title || 'Section';
+    button.disabled = !item.pageNumber;
+    if (item.pageNumber) button.addEventListener('click', () => goToPage(item.pageNumber));
+    parent.append(button);
+    if (item.children?.length) addOutline(item.children, parent, depth + 1);
+  }
+}
+
+function createThumbnails(pageCount) {
+  for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+    const button = document.createElement('button');
+    button.className = 'thumbnail-item';
+    button.dataset.pageNumber = String(pageNumber);
+    const preview = document.createElement('span');
+    preview.className = 'thumbnail-preview';
+    button.append(preview, `Page ${pageNumber}`);
+    button.addEventListener('click', () => goToPage(pageNumber));
+    thumbnailPanel.append(button);
+    thumbnailObserver.observe(button);
+  }
+}
+
+document.querySelector('#toggle-sidebar').addEventListener('click', () => { sidebar.hidden = !sidebar.hidden; });
+document.querySelector('#show-thumbnails').addEventListener('click', () => setSidebarTab(false));
+document.querySelector('#show-outline').addEventListener('click', () => setSidebarTab(true));
+document.querySelector('#show-find').addEventListener('click', () => { findBar.hidden = false; findQuery.focus(); });
+document.querySelector('#close-find').addEventListener('click', () => { findBar.hidden = true; });
+document.querySelector('#find-next').addEventListener('click', () => navigateMatch(searchIndex + 1));
+document.querySelector('#find-previous').addEventListener('click', () => navigateMatch(searchIndex - 1));
+findQuery.addEventListener('input', () => {
+  resetSearch();
+  searchController = new AbortController();
+  const {signal} = searchController;
+  searchTimer = setTimeout(() => runSearch(signal).catch(error => {
+    if (!signal.aborted) {
+      findCount.textContent = 'Search failed';
+      console.warn('PDF search failed', error);
+    }
+  }), 200);
+});
+findQuery.addEventListener('keydown', event => {
+  if (event.key === 'Enter') navigateMatch(searchIndex + (event.shiftKey ? -1 : 1));
+  if (event.key === 'Escape') findBar.hidden = true;
+});
+document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+    event.preventDefault();
+    findBar.hidden = false;
+    findQuery.focus();
+    findQuery.select();
+  }
+});
+
+const observer = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (entry.isIntersecting) {
+      renderPage(entry.target);
+    } else {
+      releasePage(entry.target);
+    }
+  }
+}, {root: list, rootMargin: '1200px 0px'});
+
+const pageTracker = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (entry.isIntersecting) visiblePages.add(entry.target);
+    else visiblePages.delete(entry.target);
+  }
+  updatePageNumber();
+}, {root: list, threshold: 0});
+
+function createPagePlaceholders(pageCount, initialSize) {
+  const fragment = document.createDocumentFragment();
+  for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+    const page = document.createElement('section');
+    page.className = 'page';
+    const placeholderWidth = Math.round(initialSize.width * BASE_SCALE * zoom);
+    const placeholderHeight = Math.round(initialSize.height * BASE_SCALE * zoom);
+    page.style.width = `${placeholderWidth}px`;
+    page.style.height = `${placeholderHeight}px`;
+    page.dataset.pageNumber = String(pageNumber);
+    page.setAttribute('aria-label', `Page ${pageNumber}`);
+    const label = document.createElement('span');
+    label.className = 'page-number';
+    label.textContent = String(pageNumber);
+    page.append(label);
+    records.set(page, {pageNumber, label, dimensions: initialSize});
+    fragment.append(page);
+  }
+  list.append(fragment);
+  for (const page of records.keys()) {
+    observer.observe(page);
+    pageTracker.observe(page);
+  }
+}
+
+function updatePageNumber() {
+  const viewport = list.getBoundingClientRect();
+  const center = viewport.top + viewport.height / 2;
+  let closest = currentPage;
+  let distance = Infinity;
+  for (const page of visiblePages) {
+    const rect = page.getBoundingClientRect();
+    const nextDistance = Math.abs((rect.top + rect.bottom) / 2 - center);
+    if (nextDistance < distance) {
+      distance = nextDistance;
+      closest = Number(page.dataset.pageNumber);
+    }
+  }
+  currentPage = closest;
+  pageNumberInput.value = String(currentPage);
+}
+
+function goToPage(pageNumber) {
+  const bounded = Math.max(1, Math.min(records.size, Math.round(pageNumber)));
+  const page = list.querySelector(`[data-page-number="${bounded}"]`);
+  if (!page) return;
+  currentPage = bounded;
+  pageNumberInput.value = String(bounded);
+  page.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
+  renderPage(page);
+  return page;
+}
+
+function refreshPageRenders() {
+  for (const page of records.keys()) {
+    releasePage(page);
+    const record = records.get(page);
+    const dimensions = record.dimensions;
+    if (dimensions) {
+      const pageViewport = dimensionsForView(dimensions);
+      page.style.width = `${pageViewport.width}px`;
+      page.style.height = `${pageViewport.height}px`;
+    }
+    observer.unobserve(page);
+    observer.observe(page);
+  }
+}
+
+function dimensionsForView(dimensions) {
+  const rotated = rotation % 180 !== 0;
+  const width = rotated ? dimensions.height : dimensions.width;
+  const height = rotated ? dimensions.width : dimensions.height;
+  return {width: width * BASE_SCALE * zoom, height: height * BASE_SCALE * zoom};
+}
+
+function setZoom(value) {
+  zoom = Math.max(0.25, Math.min(5, Number(value) / 100));
+  zoomInput.value = String(Math.round(zoom * 100));
+  fitWidthEnabled = false;
+  refreshPageRenders();
+}
+
+async function fitPage(widthOnly) {
+  if (!engine) return;
+  const dimensions = await engine.getPageSize(currentPage, 1, rotation);
+  const inset = 48;
+  const widthZoom = (list.clientWidth - inset) / (dimensions.width * BASE_SCALE);
+  const heightZoom = (list.clientHeight - 76) / (dimensions.height * BASE_SCALE);
+  setZoom(Math.floor(Math.min(widthZoom, widthOnly ? Infinity : heightZoom) * 100));
+  fitWidthEnabled = widthOnly;
+}
+
+function rotateBy(amount) {
+  rotation = (rotation + amount + 360) % 360;
+  refreshPageRenders();
+}
+
+function commitPageNumber() {
+  goToPage(Number(pageNumberInput.value) || 1);
+}
+
+pageNumberInput.addEventListener('change', commitPageNumber);
+pageNumberInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter') commitPageNumber();
+});
+zoomInput.addEventListener('change', () => setZoom(Number(zoomInput.value) || 100));
+zoomInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter') setZoom(Number(zoomInput.value) || 100);
+});
+document.querySelector('#zoom-in').addEventListener('click', () => setZoom(zoom * 110));
+document.querySelector('#zoom-out').addEventListener('click', () => setZoom(zoom * 100 / 1.1));
+document.querySelector('#fit-width').addEventListener('click', () => fitPage(true));
+document.querySelector('#fit-page').addEventListener('click', () => fitPage(false));
+document.querySelector('#rotate-left').addEventListener('click', () => rotateBy(-90));
+document.querySelector('#rotate-right').addEventListener('click', () => rotateBy(90));
+document.querySelector('#two-page').addEventListener('click', event => {
+  const enabled = event.currentTarget.getAttribute('aria-pressed') !== 'true';
+  event.currentTarget.setAttribute('aria-pressed', String(enabled));
+  list.classList.toggle('two-page', enabled);
+  refreshPageRenders();
+});
+document.querySelector('#presentation').addEventListener('click', enterPresentation);
+document.querySelector('#print').addEventListener('click', printDocument);
+document.querySelector('#download').addEventListener('click', downloadDocument);
+
+function downloadDocument() {
+  if (!originalBytes) return;
+  const url = URL.createObjectURL(new Blob([originalBytes], {type: 'application/pdf'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+async function printDocument() {
+  if (!engine || printRunning) return;
+  printRunning = true;
+  const printCanvases = [];
+  try {
+    status.textContent = 'Preparing print…';
+    let totalArea = 0;
+    const sizes = [];
+    for (let pageNumber = 1; pageNumber <= records.size; pageNumber++) {
+      const size = await engine.getPageSize(pageNumber, 1, rotation);
+      sizes.push(size);
+      totalArea += size.width * size.height;
+    }
+    const scale = Math.min(1.4, Math.sqrt(64_000_000 / totalArea));
+    for (let index = 0; index < records.size; index++) {
+      const pageNumber = index + 1;
+      const page = list.querySelector(`[data-page-number="${pageNumber}"]`);
+      observer.unobserve(page);
+      releasePage(page);
+      const canvas = document.createElement('canvas');
+      page.replaceChildren(canvas);
+      printCanvases.push({page, canvas});
+      const rendered = await engine.renderPage(pageNumber, canvas, {scale, rotation});
+      await rendered.task.promise;
+      page.style.width = `${rendered.width}px`;
+      page.style.height = `${rendered.height}px`;
+    }
+    window.addEventListener('afterprint', () => {
+      for (const {page, canvas} of printCanvases) {
+        canvas.width = 0;
+        canvas.height = 0;
+        canvas.remove();
+        const record = records.get(page);
+        page.replaceChildren(record.label);
+        observer.observe(page);
+      }
+      printRunning = false;
+      status.textContent = `${records.size} pages`;
+    }, {once: true});
+    window.print();
+  } catch (error) {
+    for (const {page, canvas} of printCanvases) {
+      canvas.width = 0;
+      canvas.height = 0;
+      canvas.remove();
+      const record = records.get(page);
+      page.replaceChildren(record.label);
+      observer.observe(page);
+    }
+    printRunning = false;
+    status.textContent = 'Print preparation failed';
+    console.error('PDF print preparation failed', error);
+  }
+}
+
+async function enterPresentation() {
+  try {
+    document.body.classList.add('presentation');
+    await document.body.requestFullscreen();
+    goToPage(currentPage);
+  } catch (error) {
+    document.body.classList.remove('presentation');
+    console.warn('Presentation mode could not start', error);
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) document.body.classList.remove('presentation');
+});
+
+document.addEventListener('keydown', event => {
+  const editing = event.target.matches('input, textarea, [contenteditable="true"]');
+  if (editing) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+    const selection = window.getSelection();
+    if (selection) {
+      selection.selectAllChildren(list);
+      event.preventDefault();
+    }
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') {
+    event.preventDefault();
+    printDocument();
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key === '[') { event.preventDefault(); rotateBy(-90); return; }
+  if ((event.ctrlKey || event.metaKey) && event.key === ']') { event.preventDefault(); rotateBy(90); return; }
+  if ((event.ctrlKey || event.metaKey) && event.key === '\\') {
+    event.preventDefault();
+    if (fitWidthEnabled) setZoom(100);
+    else fitPage(true);
+    return;
+  }
+  if (event.key === 'Escape') {
+    if (!findBar.hidden) { findBar.hidden = true; return; }
+    if (document.fullscreenElement) document.exitFullscreen();
+    return;
+  }
+  if ((event.key === ' ' && event.shiftKey) || event.key === 'PageUp' ||
+      event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    goToPage(currentPage - 1);
+  } else if (event.key === 'PageDown' || event.key === ' ' ||
+      event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    event.preventDefault();
+    goToPage(currentPage + 1);
+  }
+});
+list.addEventListener('scroll', () => requestAnimationFrame(updatePageNumber));
+
+async function openPdf() {
+  try {
+    if (!chrome.mimeHandler) {
+      showFailure('Open a PDF in Chrome 151 or newer to use this viewer.');
+      return;
+    }
+    const streamInfo = await chrome.mimeHandler.getStreamInfo();
+    fallbackAvailable = true;
+    fallbackButton.hidden = false;
+    const response = await fetch(streamInfo.streamUrl);
+    // Read the one-time stream completely before parsing or falling back.
+    const bytes = await response.arrayBuffer();
+    if (!response.ok) throw new Error(`PDF stream returned ${response.status}`);
+    if (bytes.byteLength < 5) throw new Error('PDF stream is empty or incomplete');
+
+    engine = new PdfJsEngine();
+    originalBytes = bytes;
+    fileName = pdfFilename(streamInfo.originalUrl);
+    const metadata = await engine.load(bytes);
+    title.textContent = metadata.Title || fileName;
+    status.textContent = `${metadata.pageCount} pages`;
+    pageCountLabel.textContent = String(metadata.pageCount);
+    pageNumberInput.max = String(metadata.pageCount);
+    const firstPageSize = await engine.getPageSize(1);
+    createPagePlaceholders(metadata.pageCount, firstPageSize);
+    createThumbnails(metadata.pageCount);
+    engine.getOutline().then(outline => {
+      addOutline(outline, outlinePanel);
+      document.querySelector('#show-outline').disabled = outline.length === 0;
+    }).catch(error => console.warn('Could not load PDF outline', error));
+  } catch (error) {
+    showFailure(`This PDF could not be opened: ${error.message}`);
+    if (fallbackAvailable) await fallbackToChrome();
+  }
+}
+
+function pdfFilename(url) {
+  const segment = new URL(url).pathname.split('/').pop() || 'PDF';
+  try { return decodeURIComponent(segment); }
+  catch { return segment; }
+}
+
+window.addEventListener('pagehide', () => {
+  clearTimeout(searchTimer);
+  searchController?.abort();
+  observer.disconnect();
+  pageTracker.disconnect();
+  thumbnailObserver.disconnect();
+  for (const button of thumbnailCanvases.keys()) releaseThumbnail(button);
+  for (const page of records.keys()) releasePage(page);
+  engine?.destroy();
+});
+
+openPdf();
