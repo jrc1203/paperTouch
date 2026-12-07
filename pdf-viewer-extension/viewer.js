@@ -30,6 +30,7 @@ let engine;
 let fallbackAvailable = false;
 let currentPage = 1;
 let zoom = .30;
+let manualZoom = zoom;
 let rotation = 0;
 let originalBytes;
 let fileName = 'document.pdf';
@@ -64,7 +65,7 @@ function scheduleProgressSave() {
 function saveProgress() {
   clearTimeout(progressTimer);
   if (!fileProgressKey) return;
-  const progress = {page: currentPage, zoom, fit: fitMode, zoomDpi: 300,
+  const progress = {page: currentPage, zoom, manualZoom, fit: fitMode, zoomDpi: 300,
     book: bookButton.getAttribute('aria-pressed') === 'true',
     spread: list.classList.contains('two-page')};
   const serialized = JSON.stringify(progress);
@@ -428,8 +429,35 @@ sidebarToggle.addEventListener('click', () => {
 });
 document.querySelector('#show-thumbnails').addEventListener('click', () => setSidebarTab(false));
 document.querySelector('#show-outline').addEventListener('click', () => setSidebarTab(true));
-document.querySelector('#show-find').addEventListener('click', () => { findBar.hidden = false; findQuery.focus(); });
-document.querySelector('#close-find').addEventListener('click', () => { findBar.hidden = true; });
+const findButton = document.querySelector('#show-find');
+const toolbar = document.querySelector('.toolbar');
+
+function placeFind() {
+  if (findBar.hidden) return;
+  const anchor = findButton.getBoundingClientRect();
+  const left = Math.max(8, Math.min(window.innerWidth - findBar.offsetWidth - 8,
+      (anchor.left + anchor.right - findBar.offsetWidth) / 2));
+  findBar.style.left = `${left}px`;
+  findBar.style.top = `${Math.max(anchor.bottom + 7, 8)}px`;
+}
+
+function setFindOpen(open, returnFocus = false) {
+  if (open) document.body.classList.remove('presentation-toolbar-hidden');
+  findBar.hidden = !open;
+  findButton.setAttribute('aria-expanded', String(open));
+  if (open) {
+    placeFind();
+    findQuery.focus();
+  } else if (returnFocus) {
+    findButton.focus();
+  }
+}
+
+findButton.addEventListener('click', () => setFindOpen(findBar.hidden));
+document.querySelector('#close-find').addEventListener('click', () => setFindOpen(false, true));
+new ResizeObserver(placeFind).observe(toolbar);
+toolbar.addEventListener('transitionend', placeFind);
+window.addEventListener('resize', placeFind);
 document.querySelector('#find-next').addEventListener('click', () => navigateMatch(searchIndex + 1));
 document.querySelector('#find-previous').addEventListener('click', () => navigateMatch(searchIndex - 1));
 findQuery.addEventListener('input', () => {
@@ -445,13 +473,16 @@ findQuery.addEventListener('input', () => {
 });
 findQuery.addEventListener('keydown', event => {
   if (event.key === 'Enter') navigateMatch(searchIndex + (event.shiftKey ? -1 : 1));
-  if (event.key === 'Escape') findBar.hidden = true;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    setFindOpen(false, true);
+  }
 });
 document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
     event.preventDefault();
-    findBar.hidden = false;
-    findQuery.focus();
+    setFindOpen(true);
     findQuery.select();
   }
 });
@@ -568,8 +599,12 @@ function setZoom(value, minimum = 5, fit = null, page = currentPage, anchor = nu
   zoom = Math.max(minimum / 100, Math.min(5, Number(value) / 100));
   zoomInput.value = String(Math.round(zoom * 100));
   fitMode = fit;
-  document.querySelector('#fit-width').setAttribute('aria-pressed', String(fit === 'width'));
-  document.querySelector('#fit-page').setAttribute('aria-pressed', String(fit === 'page'));
+  if (!fit) manualZoom = zoom;
+  const label = fit === 'width' ? 'Fit Width. Click to fit page' :
+      fit === 'page' ? 'Fit Page. Click for manual zoom' : 'Manual zoom. Click to fit width';
+  fitCycle.dataset.fit = fit || 'normal';
+  fitCycle.title = label;
+  fitCycle.setAttribute('aria-label', label);
   if (fit !== 'page') {
     (fittedPage?.closest('.page-spread') ?? fittedPage)?.classList.remove('fit-current');
     fittedPage = undefined;
@@ -633,6 +668,7 @@ let wheelFrame = 0;
 let lastFitTurn = -Infinity;
 document.addEventListener('wheel', event => {
   if (!event.ctrlKey && !event.metaKey) {
+    if (list.contains(event.target)) updatePresentationToolbar(event.deltaY);
     if (fitMode === 'page' && event.deltaY && list.contains(event.target)) {
       event.preventDefault();
       if (event.timeStamp - lastFitTurn > 300) {
@@ -676,8 +712,11 @@ zoomInput.addEventListener('keydown', event => {
 });
 document.querySelector('#zoom-in').addEventListener('click', () => setZoom(zoom * 110));
 document.querySelector('#zoom-out').addEventListener('click', () => setZoom(zoom * 100 / 1.1));
-document.querySelector('#fit-width').addEventListener('click', () => fitPage(true, true).catch(console.warn));
-document.querySelector('#fit-page').addEventListener('click', () => fitPage(false));
+const fitCycle = document.querySelector('#fit-cycle');
+fitCycle.addEventListener('click', () => {
+  if (fitMode === 'page') setZoom(manualZoom * 100);
+  else fitPage(!fitMode, !fitMode).catch(console.warn);
+});
 document.querySelector('#rotate-right').addEventListener('click', event =>
   rotateBy(event.shiftKey ? -90 : 90));
 const twoPageButton = document.querySelector('#two-page');
@@ -892,8 +931,49 @@ async function enterPresentation() {
   }
 }
 
+const laserButton = document.querySelector('#laser-toggle');
+const laserDot = document.querySelector('#laser-dot');
+
+function setLaser(enabled) {
+  laserButton.setAttribute('aria-pressed', String(enabled));
+  list.classList.toggle('laser-active', enabled);
+  laserDot.hidden = true;
+}
+
+laserButton.addEventListener('click', () => setLaser(!list.classList.contains('laser-active')));
+list.addEventListener('pointermove', event => {
+  if (!list.classList.contains('laser-active') || !document.fullscreenElement) return;
+  laserDot.style.left = `${event.clientX}px`;
+  laserDot.style.top = `${event.clientY}px`;
+  laserDot.hidden = false;
+});
+list.addEventListener('pointerleave', () => { laserDot.hidden = true; });
+
+let lastPresentationScroll = 0;
+function updatePresentationToolbar(delta) {
+  if (!document.body.classList.contains('presentation') || Math.abs(delta) < 2) return;
+  const popupOpen = !findBar.hidden || document.querySelector(':popover-open, dialog[open]');
+  document.body.classList.toggle('presentation-toolbar-hidden', delta > 0 && !popupOpen);
+}
+
+document.addEventListener('pointermove', event => {
+  if (event.clientY < 12) document.body.classList.remove('presentation-toolbar-hidden');
+});
+toolbar.addEventListener('focusin', () => {
+  document.body.classList.remove('presentation-toolbar-hidden');
+});
+
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement) document.body.classList.remove('presentation');
+  const presenting = document.fullscreenElement === document.body &&
+      document.body.classList.contains('presentation');
+  laserButton.hidden = !presenting;
+  lastPresentationScroll = list.scrollTop;
+  document.body.classList.remove('presentation-toolbar-hidden');
+  if (!presenting) {
+    document.body.classList.remove('presentation');
+    setLaser(false);
+  }
+  placeFind();
 });
 
 document.addEventListener('keydown', event => {
@@ -921,7 +1001,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (event.key === 'Escape') {
-    if (!findBar.hidden) { findBar.hidden = true; return; }
+    if (!findBar.hidden) { setFindOpen(false, true); return; }
     if (document.fullscreenElement) document.exitFullscreen();
     return;
   }
@@ -942,7 +1022,12 @@ document.addEventListener('keydown', event => {
     goToPage(currentPage + 1);
   }
 });
-list.addEventListener('scroll', () => requestAnimationFrame(updatePageNumber));
+list.addEventListener('scroll', () => {
+  const top = list.scrollTop;
+  updatePresentationToolbar(top - lastPresentationScroll);
+  lastPresentationScroll = top;
+  requestAnimationFrame(updatePageNumber);
+});
 
 async function openPdf() {
   try {
@@ -980,6 +1065,7 @@ async function openPdf() {
     if (Number.isFinite(saved?.zoom)) {
       const previousScale = saved.zoomDpi === 300 ? 1 : 1.25 / BASE_SCALE;
       zoom = Math.max(.05, Math.min(5, saved.zoom * previousScale));
+      manualZoom = Number.isFinite(saved.manualZoom) ? saved.manualZoom : (saved.fit ? .30 : zoom);
       zoomInput.value = String(Math.round(zoom * 100));
     }
     createPagePlaceholders(metadata.pageCount, firstPageSize);

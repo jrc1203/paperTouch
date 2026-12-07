@@ -25,6 +25,13 @@ body { margin: 0; height: 100dvh; display: flex; flex-direction: column;
 .toolbar .icon-button { border-radius: 7px; }
 .toolbar .icon-button:hover { background: #454b53; }
 .toolbar .icon-button[aria-pressed="true"] { background: #45566c; color: #dceaff; }
+#fit-cycle:not([data-fit="normal"]), #show-find[aria-expanded="true"] {
+  background: #45566c; color: #dceaff;
+}
+#fit-cycle svg { display: none; }
+#fit-cycle[data-fit="normal"] [data-fit-icon="normal"],
+#fit-cycle[data-fit="width"] [data-fit-icon="width"],
+#fit-cycle[data-fit="page"] [data-fit-icon="page"] { display: inline-block; }
 .toolbar-field {
   display: inline-flex; align-items: center; height: 28px; gap: 5px;
   padding-inline: 5px 8px; color: #f1f3f4; background: #24282c;
@@ -78,12 +85,14 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 .outline-toggle { grid-column: 1; padding: 3px 0; font-size: 18px; color: #fff; }
 .outline-toggle[aria-expanded="true"] { transform: rotate(90deg); }
 .outline-children { margin-inline-start: 12px; border-inline-start: 1px solid #43474d; }
-#find-bar { position: relative; z-index: 2; display: flex; gap: 6px;
-  align-items: center; padding: 7px 12px; background: #f1f3f4; box-shadow: 0 1px 4px #0005; }
-#find-query { width: min(380px, 55vw); background: white; color: #202124; text-align: left; padding: 0 8px; }
-#find-count { min-width: 56px; color: #5f6368; text-align: center; }
-#find-bar button { color: #3c4043; }
-#find-bar button:hover { background: #dadce0; }
+#find-bar { position: fixed; z-index: 5; display: flex; gap: 3px;
+  max-width: calc(100vw - 16px); align-items: center; padding: 6px;
+  color: #eef2f6; background: #30353c; border: 1px solid #58606c;
+  border-radius: 11px; box-shadow: 0 5px 18px #0006; }
+#find-query { width: min(190px, 47vw); min-width: 0; text-align: left; padding: 0 8px; }
+#find-count { min-width: 48px; color: #bcc7d4; text-align: center; white-space: nowrap; }
+#find-bar button { color: #fff; padding-inline: 6px; }
+#find-bar button:hover { background: #4c5562; }
 #pages { flex: 1; min-width: 0; height: 100%; padding: 12px 14px 32px; overflow: auto; }
 #pages.two-page { --spread-gutter: 2px; column-gap: var(--spread-gutter); }
 #pages.fit-width { padding-inline: 2px; }
@@ -96,9 +105,16 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 }
 #pages.fit-single > :not(.fit-current) { display: none; }
 #pages.fit-single > .page, #pages.fit-single > .page-spread > .page { margin-block: 0; }
-.presentation { padding-top: 64px; }
 .presentation .toolbar { position: fixed; inset: 8px 12px auto; border-radius: 12px;
-  background: #30353af5; box-shadow: 0 4px 18px #0006; }
+  background: #30353af5; box-shadow: 0 4px 18px #0006;
+  transition: transform .2s ease, opacity .2s ease; }
+.presentation-toolbar-hidden .toolbar {
+  transform: translateY(calc(-100% - 12px)); opacity: 0; pointer-events: none;
+}
+#pages.laser-active, #pages.laser-active * { cursor: none; }
+#laser-dot { position: fixed; z-index: 6; pointer-events: none; translate: -50% -50%;
+  width: 10px; height: 10px; border: 1px solid #ffcccc; border-radius: 50%;
+  background: #ff303a; box-shadow: 0 0 9px 3px #ff303aa8; }
 .presentation #pages { height: 100%; }
 .presentation .page { margin-bottom: 0; }
 .print-output { display: none; }
@@ -178,7 +194,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   content: ""; display: inline-block; width: 20px; color: #a8c7fa;
 }
 #viewer-options button[aria-pressed="true"]::before { content: "✓" / ""; }
-#find-bar #find-previous, #find-bar #find-next { color: #fff; background: #424850; }
+#find-bar #find-previous, #find-bar #find-next { color: #fff; }
 #two-page[aria-pressed="true"], #book-mode[aria-pressed="true"] { background: #49566a; }
 #paper-settings label { display: flex; justify-content: space-between; }
 #paper-settings input { width: 100%; margin: 4px 0 10px; }
@@ -288,8 +304,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   .workspace { position: relative; }
   #sidebar { --sidebar-size: min(270px, 58vw); }
   #pages { padding-left: 10px; padding-right: 10px; }
-  #find-bar { position: static; }
   #viewer-options, #paper-settings, #annotation-tools { inset-block-start: 88px; }
-  .presentation { padding-top: 96px; }
 }
-@media (prefers-reduced-motion: reduce) { #sidebar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #sidebar, .presentation .toolbar { transition: none; } }
+@media print { #laser-dot { display: none; } }

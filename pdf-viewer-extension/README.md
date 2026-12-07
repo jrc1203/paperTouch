@@ -29,8 +29,13 @@ reading preferences and progress.
   Marks are saved locally per PDF. Click **Save PDF** in the reminder to
   download a separate annotated copy. Notes export as PDF text annotations.
 - **100%** uses a 300-pixels-per-inch viewing scale. An A4 page is about
-  2480 × 3508 pixels at this scale. Use the fit buttons for a smaller view.
+  2480 × 3508 pixels at this scale. The fit button cycles through manual
+  zoom, Fit Width, and Fit Page.
   Print preparation has its own resolution and memory limits.
+- In **Present**, scroll down to hide the floating toolbar. Scroll up or
+  move the pointer to the top edge to bring it back. The laser button
+  beside the pencil toggles a red pointer over the document.
+- Click **Find** to open or close its compact panel below the toolbar.
 
 - Click the floating button or press **Alt+P** to cycle reading modes.
 - Open **More viewer options → Paper settings** to adjust tint, grain, age
