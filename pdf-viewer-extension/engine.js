@@ -1,5 +1,6 @@
 // Keeps PDF.js objects behind the small engine interface used by the UI.
 import * as pdfjs from './vendor/pdfjs/pdf.mjs';
+import {imageRegions} from './smart-dark.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc =
     chrome.runtime.getURL('vendor/pdfjs/pdf.worker.mjs');
@@ -44,11 +45,20 @@ export class PdfJsEngine {
       transform: [ratio, 0, 0, ratio, 0, 0]});
     return {
       task,
+      pixelRatio: ratio,
       width: viewport.width,
       height: viewport.height,
       baseWidth: baseViewport.width,
       baseHeight: baseViewport.height,
     };
+  }
+
+  async getImageRegions(pageNumber, {scale, rotation}, rendered, canvas) {
+    const page = await this.document.getPage(pageNumber);
+    const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
+    const matrix = viewport.transform.map(value => value * rendered.pixelRatio);
+    return imageRegions(await page.getOperatorList(), pdfjs.OPS,
+        matrix, canvas.width, canvas.height);
   }
 
   async getOutline() {

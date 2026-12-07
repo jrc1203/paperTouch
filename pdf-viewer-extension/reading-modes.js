@@ -2,10 +2,11 @@ const MODES = [
   {id: 'normal', label: 'Normal', letter: 'N'},
   {id: 'paper', label: 'Paper', letter: 'P'},
   {id: 'night-paper', label: 'Night Paper', letter: 'NP'},
+  {id: 'smart-dark', label: 'Smart Dark', letter: 'SD'},
 ];
 const STORAGE_KEY = 'readingMode';
 
-export function initReadingModes(button) {
+export function initReadingModes(button, onChange) {
   let index = 0;
   let changed = false;
   const storage = chrome.storage;
@@ -17,6 +18,7 @@ export function initReadingModes(button) {
     button.textContent = mode.letter;
     button.title = 'Reading mode: ' + mode.label + '. Click to cycle (Alt+P).';
     button.setAttribute('aria-label', button.title);
+    onChange?.(mode.id);
   }
 
   function cycle() {

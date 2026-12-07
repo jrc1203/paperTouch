@@ -89,10 +89,19 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 :root[data-reading-mode="night-paper"] .page canvas {
   filter: sepia(.43) brightness(.48);
 }
+.page canvas.smart-dark-canvas { display: none; }
+:root[data-reading-mode="smart-dark"] .page { background-color: #252321; }
+:root[data-reading-mode="smart-dark"] .page canvas { filter: sepia(.2) brightness(.60); }
+:root[data-reading-mode="smart-dark"] .page canvas.has-smart-dark { display: none; }
+:root[data-reading-mode="smart-dark"] .page canvas.smart-dark-canvas {
+  display: block; filter: none;
+}
 @media print {
   #reading-mode, :root[data-reading-mode] .page::before,
   :root[data-reading-mode] .page::after { display: none; }
   :root[data-reading-mode] .page canvas { filter: none; }
+  :root[data-reading-mode="smart-dark"] .page canvas.has-smart-dark { display: block; filter: none; }
+  :root[data-reading-mode="smart-dark"] .page canvas.smart-dark-canvas { display: none; }
 }
 .textLayer, .linkLayer, .matchLayer { position: absolute; inset: 0; overflow: hidden; }
 /* Text positioning adapted from PDF.js web/text_layer_builder.css.

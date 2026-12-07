@@ -1,7 +1,6 @@
 import {PdfJsEngine} from './engine.js';
 import {initReadingModes, paperGrain} from './reading-modes.js';
-
-initReadingModes(document.querySelector('#reading-mode'));
+import {makeDarkCanvas} from './smart-dark.js';
 
 const list = document.querySelector('#pages');
 const status = document.querySelector('#status');
@@ -35,6 +34,14 @@ let fileName = 'document.pdf';
 let fitWidthEnabled = false;
 let printRunning = false;
 const BASE_SCALE = 1.25;
+const smartCache = new Map();
+const SMART_CACHE_PIXELS = 8_000_000;
+
+initReadingModes(document.querySelector('#reading-mode'), mode => {
+  if (mode === 'smart-dark') {
+    for (const [page, active] of activeRenders) prepareSmartDark(page, active);
+  }
+});
 
 fallbackButton.addEventListener('click', () => fallbackToChrome());
 
@@ -102,12 +109,52 @@ async function paintPage(pageElement, pageNumber, active) {
     const linksReady = engine.getPageLinks(pageNumber, options).then(links => {
       if (!signal.aborted) drawLinks(active.linkContainer, links);
     }).catch(error => reportLayerError(signal, 'links', error));
-    await Promise.all([painted, textReady, linksReady]);
+    await painted;
+    if (!signal.aborted) {
+      active.painted = {options, rendered};
+      if (document.documentElement.dataset.readingMode === 'smart-dark') {
+        prepareSmartDark(pageElement, active);
+      }
+    }
+    await Promise.all([textReady, linksReady]);
   } catch (error) {
     if (signal.aborted || error.name === 'RenderingCancelledException') return;
     releasePage(pageElement);
     showFailure('Could not render page ' + pageNumber + '. Revisit the page to retry.');
     console.error('PDF page render failed', error);
+  }
+}
+
+async function prepareSmartDark(page, active) {
+  if (!active.painted || active.smartStarted) return;
+  active.smartStarted = true;
+  const {options, rendered} = active.painted;
+  const {pageNumber} = records.get(page);
+  const key = [pageNumber, options.scale, options.rotation].join(':');
+  try {
+    let darkCanvas = smartCache.get(key);
+    if (!smartCache.has(key)) {
+      const regions = await engine.getImageRegions(pageNumber, options, rendered, active.canvas);
+      if (options.signal.aborted) return;
+      darkCanvas = regions ? makeDarkCanvas(active.canvas, regions) : null;
+    }
+    smartCache.delete(key);
+    smartCache.set(key, darkCanvas);
+    let pixels = 0;
+    for (const canvas of smartCache.values()) pixels += canvas ? canvas.width * canvas.height : 0;
+    while (pixels > SMART_CACHE_PIXELS || smartCache.size > 48) {
+      const oldest = smartCache.keys().next().value;
+      const canvas = smartCache.get(oldest);
+      if (canvas) pixels -= canvas.width * canvas.height;
+      smartCache.delete(oldest);
+    }
+    if (!darkCanvas) return;
+    darkCanvas.className = 'smart-dark-canvas';
+    active.darkCanvas = darkCanvas;
+    active.canvas.classList.add('has-smart-dark');
+    active.canvas.after(darkCanvas);
+  } catch (error) {
+    console.warn('Using gentle dim for PDF page', pageNumber, error);
   }
 }
 
@@ -124,6 +171,7 @@ function releasePage(pageElement) {
   active.canvas.width = 0;
   active.canvas.height = 0;
   active.canvas.remove();
+  active.darkCanvas?.remove();
   active.textContainer.remove();
   active.linkContainer.remove();
   active.highlights.remove();

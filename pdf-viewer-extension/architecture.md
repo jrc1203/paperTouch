@@ -44,3 +44,11 @@ root and is saved in `chrome.storage.local`. Paper uses an isolated multiply
 tint and a seeded SVG texture on each page. Lazy rendering creates and releases
 the texture with the canvas. Night Paper dims the canvas with a sepia filter.
 Print media rules omit both effects.
+
+Stage 6 adds Smart Dark. The PDF.js adapter inspects paint operators and maps
+image regions to backing canvas pixels. The viewer preserves those regions
+from the original canvas and caches processed canvases by page, scale, and
+rotation. The cache is limited to 8 million pixels and 48 entries. Scans and
+operations that cannot be mapped reliably use gentle dimming. Night Paper
+remains available in the mode cycle for pages that need a different treatment.
+The original canvas remains available for mode changes and printing.
