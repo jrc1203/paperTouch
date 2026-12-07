@@ -431,6 +431,20 @@ document.querySelector('#show-thumbnails').addEventListener('click', () => setSi
 document.querySelector('#show-outline').addEventListener('click', () => setSidebarTab(true));
 const findButton = document.querySelector('#show-find');
 const toolbar = document.querySelector('.toolbar');
+const annotationTray = document.querySelector('#annotation-tools');
+const annotationButton = document.querySelector('[popovertarget="annotation-tools"]');
+
+function placeAnnotationTray() {
+  const pageBox = document.querySelector('.page-field').getBoundingClientRect();
+  const pencil = annotationButton.getBoundingClientRect();
+  const leftEdge = Math.min(pageBox.left, pencil.left);
+  const rightEdge = Math.max(pageBox.right, pencil.right);
+  const width = Math.min(Math.max(204, rightEdge - leftEdge), window.innerWidth - 16);
+  const left = Math.max(8, Math.min(leftEdge, window.innerWidth - width - 8));
+  annotationTray.style.width = `${width}px`;
+  annotationTray.style.left = `${left}px`;
+  annotationTray.style.top = `${toolbar.getBoundingClientRect().bottom + 7}px`;
+}
 
 function placeFind() {
   if (findBar.hidden) return;
@@ -455,9 +469,17 @@ function setFindOpen(open, returnFocus = false) {
 
 findButton.addEventListener('click', () => setFindOpen(findBar.hidden));
 document.querySelector('#close-find').addEventListener('click', () => setFindOpen(false, true));
-new ResizeObserver(placeFind).observe(toolbar);
-toolbar.addEventListener('transitionend', placeFind);
-window.addEventListener('resize', placeFind);
+function placeToolbarPanels() {
+  placeFind();
+  if (annotationTray.matches(':popover-open')) placeAnnotationTray();
+}
+
+annotationTray.addEventListener('beforetoggle', event => {
+  if (event.newState === 'open') placeAnnotationTray();
+});
+new ResizeObserver(placeToolbarPanels).observe(toolbar);
+toolbar.addEventListener('transitionend', placeToolbarPanels);
+window.addEventListener('resize', placeToolbarPanels);
 document.querySelector('#find-next').addEventListener('click', () => navigateMatch(searchIndex + 1));
 document.querySelector('#find-previous').addEventListener('click', () => navigateMatch(searchIndex - 1));
 findQuery.addEventListener('input', () => {

@@ -17,7 +17,6 @@ body { margin: 0; height: 100dvh; display: flex; flex-direction: column;
 .toolbar > button { flex: none; }
 .file-tools { margin-inline-start: auto; }
 .toolbar .more-tools { margin-inline-start: 2px; border-radius: 50%; }
-.toolbar-divider { width: 1px; height: 18px; background: #525961; flex: none; }
 .page-tools, .zoom-tools {
   padding-inline-end: 9px; border-inline-end: 1px solid #525961;
 }
@@ -181,14 +180,20 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   background-size: 44% auto;
   opacity: var(--paper-grain-opacity, .16);
 }
-#paper-settings, #viewer-options, #annotation-tools {
+#paper-settings, #viewer-options {
   inset: 50px 12px auto auto; margin: 0; width: 230px; padding: 14px;
   color: #f1f3f4; background: #303134; border: 1px solid #5f6368;
   border-radius: 8px; box-shadow: 0 6px 24px #0007;
 }
 #viewer-options { width: max-content; padding: 6px; }
 #viewer-options button { display: block; width: 100%; text-align: left; }
-#annotation-tools button { display: block; width: 100%; text-align: left; }
+#annotation-tools {
+  position: fixed; inset: auto; margin: 0; padding: 5px 7px;
+  color: #eef2f6; background: #30353c; border: 1px solid #58606c;
+  border-radius: 11px; box-shadow: 0 5px 18px #0006;
+}
+#annotation-tools:popover-open { display: flex; gap: 2px; justify-content: space-evenly; }
+#annotation-tools .icon-button { border-radius: 8px; flex: 0 1 32px; }
 #annotation-tools button[aria-pressed="true"] { background: #49566a; }
 #viewer-options button::before {
   content: ""; display: inline-block; width: 20px; color: #a8c7fa;
@@ -304,7 +309,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   .workspace { position: relative; }
   #sidebar { --sidebar-size: min(270px, 58vw); }
   #pages { padding-left: 10px; padding-right: 10px; }
-  #viewer-options, #paper-settings, #annotation-tools { inset-block-start: 88px; }
+  #viewer-options, #paper-settings { inset-block-start: 88px; }
 }
 @media (prefers-reduced-motion: reduce) { #sidebar, .presentation .toolbar { transition: none; } }
 @media print { #laser-dot { display: none; } }
