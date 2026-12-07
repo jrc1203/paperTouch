@@ -30,15 +30,20 @@ export class PdfJsEngine {
     return {width: viewport.width, height: viewport.height};
   }
 
-  async renderPage(pageNumber, canvas, {scale = 1, rotation = 0, signal, intent = 'display'} = {}) {
+  async renderPage(pageNumber, canvas, {
+    scale = 1, rotation = 0, signal, intent = 'display',
+    pixelDensity = intent === 'display' ? Math.max(1, globalThis.devicePixelRatio || 1) : 1,
+  } = {}) {
     const page = await this.document.getPage(pageNumber);
     signal?.throwIfAborted();
     const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
     const baseViewport = page.getViewport({scale: 1});
     const context = canvas.getContext('2d', {alpha: false});
-    // Preserve the displayed dimensions while limiting the backing bitmap.
-    const ratio = Math.min(1, 4096 / viewport.width, 4096 / viewport.height,
-        Math.sqrt(9_000_000 / (viewport.width * viewport.height)));
+    // Render in device pixels while keeping layout and text layers in CSS pixels.
+    const maxSide = intent === 'display' ? 6144 : 4096;
+    const maxPixels = intent === 'display' ? 12_000_000 : 9_000_000;
+    const ratio = Math.min(pixelDensity, maxSide / viewport.width, maxSide / viewport.height,
+        Math.sqrt(maxPixels / (viewport.width * viewport.height)));
     canvas.width = Math.max(1, Math.round(viewport.width * ratio));
     canvas.height = Math.max(1, Math.round(viewport.height * ratio));
     const task = page.render({canvasContext: context, viewport, intent,
@@ -186,7 +191,7 @@ export class PdfJsEngine {
   }
 
   async renderThumbnail(pageNumber, canvas, options) {
-    return this.renderPage(pageNumber, canvas, {...options, scale: 0.18});
+    return this.renderPage(pageNumber, canvas, {...options, scale: 0.18, pixelDensity: 1});
   }
 
   async getMetadata() {

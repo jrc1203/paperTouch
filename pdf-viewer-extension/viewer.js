@@ -167,7 +167,7 @@ async function prepareSmartDark(page, active) {
   active.smartStarted = true;
   const {options, rendered} = active.painted;
   const {pageNumber} = records.get(page);
-  const key = [pageNumber, options.scale, options.rotation].join(':');
+  const key = [pageNumber, options.scale, options.rotation, rendered.pixelRatio].join(':');
   try {
     let darkCanvas = smartCache.get(key);
     if (!smartCache.has(key)) {

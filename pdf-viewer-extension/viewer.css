@@ -3,7 +3,7 @@
 body { margin: 0; height: 100dvh; display: flex; flex-direction: column;
   overflow: hidden; background: #343434; color: #202124; }
 .toolbar {
-  position: sticky; top: 0; z-index: 2; min-height: 56px; padding: 0 12px;
+  position: sticky; top: 0; z-index: 2; min-height: 44px; padding: 0 10px;
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center; gap: 8px;
   background: #323639; color: #f1f3f4; box-shadow: 0 1px 4px #0006;
@@ -17,7 +17,7 @@ body { margin: 0; height: 100dvh; display: flex; flex-direction: column;
 .toolbar > button { flex: none; }
 .file-tools { margin-inline-start: auto; }
 .more-tools { border-radius: 50%; }
-.page-tools, .zoom-tools, .rotate-tools {
+.page-tools, .zoom-tools {
   padding-inline-end: 9px; border-inline-end: 1px solid #525961;
 }
 .toolbar-center .tool-group { gap: 5px; }
@@ -59,7 +59,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 .outline-toggle { grid-column: 1; padding: 3px 0; font-size: 18px; }
 .outline-toggle[aria-expanded="true"] { transform: rotate(90deg); }
 .outline-children { margin-inline-start: 12px; border-inline-start: 1px solid #43474d; }
-#find-bar { position: sticky; top: 56px; z-index: 2; display: flex; gap: 6px;
+#find-bar { position: relative; z-index: 2; display: flex; gap: 6px;
   align-items: center; padding: 7px 12px; background: #f1f3f4; box-shadow: 0 1px 4px #0005; }
 #find-query { width: min(380px, 55vw); background: white; color: #202124; text-align: left; padding: 0 8px; }
 #find-count { min-width: 56px; color: #5f6368; text-align: center; }
@@ -142,7 +142,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   opacity: var(--paper-grain-opacity, .16);
 }
 #paper-settings, #viewer-options {
-  inset: 64px 16px auto auto; margin: 0; width: 230px; padding: 14px;
+  inset: 50px 12px auto auto; margin: 0; width: 230px; padding: 14px;
   color: #f1f3f4; background: #303134; border: 1px solid #5f6368;
   border-radius: 8px; box-shadow: 0 6px 24px #0007;
 }
@@ -222,7 +222,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   .file-tools { grid-row: 1; grid-column: 2; }
   .document-title { min-width: 0; }
   .toolbar-center .icon-button { width: 28px; }
-  .page-tools, .zoom-tools, .rotate-tools { padding-inline-end: 4px; }
+  .page-tools, .zoom-tools { padding-inline-end: 4px; }
   .workspace { position: relative; }
   #sidebar { position: absolute; z-index: 2; inset: 0 auto 0 0;
     width: min(270px, 75vw); box-shadow: 6px 0 18px #0005; }
