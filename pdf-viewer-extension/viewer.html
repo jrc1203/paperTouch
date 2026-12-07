@@ -44,7 +44,7 @@
         </button>
         <button class="icon-button" type="button" popovertarget="annotation-tools"
             title="Annotations" aria-label="Annotations">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 5-1L20 8l-4-4L5 15zM13 7l4 4"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19q-.7.2-.5-.5l1-4 9.9-9.9a2.8 2.8 0 0 1 4 4L9.5 18.5zM13.5 6.5l4 4"/></svg>
         </button>
       </div>
       <div class="tool-group file-tools" aria-label="File actions">
@@ -59,10 +59,12 @@
       </div>
     </header>
     <section id="annotation-tools" popover aria-label="Annotations">
-      <button id="annotation-highlight" type="button">Highlight selection</button>
+      <button type="button" data-tool="highlight" aria-pressed="false">Highlighter</button>
       <button type="button" data-tool="pen" aria-pressed="false">Draw with pen</button>
       <button type="button" data-tool="note" aria-pressed="false">Place a note</button>
+      <button type="button" data-tool="delete" aria-pressed="false">Delete an annotation</button>
       <button id="annotation-undo" type="button" disabled>Undo last mark</button>
+      <button id="annotation-export" type="button">Save annotated PDF…</button>
     </section>
     <dialog id="annotation-note-dialog" aria-label="PDF note">
       <form method="dialog">
@@ -90,10 +92,10 @@
       <button id="close-find" type="button" aria-label="Close search">×</button>
     </section>
     <div class="workspace">
-      <aside id="sidebar" aria-label="Document navigation" hidden>
+      <aside id="sidebar" aria-label="Document navigation" data-open="false" inert>
         <nav class="sidebar-tabs" aria-label="Sidebar panels">
-          <button id="show-thumbnails" type="button" aria-pressed="true">Thumbnails</button>
-          <button id="show-outline" type="button" aria-pressed="false">Outline</button>
+          <button id="show-thumbnails" class="icon-button" type="button" aria-pressed="true" aria-label="Thumbnails" title="Thumbnails"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="m7 16 4-4 3 3 2-2 2 3"/><circle cx="15.5" cy="9" r="1"/></svg></button>
+          <button id="show-outline" class="icon-button" type="button" aria-pressed="false" aria-label="Outline" title="Outline"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 8h6m-6 4h6m-6 4h6M7.5 8h.1m-.1 4h.1m-.1 4h.1"/></svg></button>
         </nav>
         <div id="thumbnail-panel"></div>
         <div id="outline-panel" hidden></div>
@@ -126,5 +128,10 @@
       <button id="paper-defaults" type="button">Reset to defaults</button>
     </section>
     <button id="reading-mode" type="button" aria-label="Reading mode: Normal">N</button>
+    <aside id="annotation-save" aria-label="Save annotations" hidden>
+      <span>Annotations changed</span>
+      <button id="save-annotated-pdf" type="button">Save PDF</button>
+      <button id="dismiss-annotation-save" type="button" aria-label="Dismiss save reminder">×</button>
+    </aside>
   </body>
 </html>

@@ -24,9 +24,10 @@ reading preferences and progress.
 
 - Open **⋮ → Book turns** for animated Left and Right Arrow navigation.
   Book turns are available in single-page view.
-- Open the pencil icon to highlight selected text, draw with the pen, or
-  place a note. Click a note to edit or delete it. These marks are saved
-  locally per PDF and stay in SimpleView when you reopen the file.
+- Open the pencil icon and select Highlighter before dragging over text.
+  Draw with the pen, place a note, or select Delete and click a mark.
+  Marks are saved locally per PDF. Click **Save PDF** in the reminder to
+  download a separate annotated copy. Notes export as PDF text annotations.
 - **100%** uses a 300-pixels-per-inch viewing scale. An A4 page is about
   2480 × 3508 pixels at this scale. Use the fit buttons for a smaller view.
   Print preparation has its own resolution and memory limits.

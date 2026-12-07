@@ -15,21 +15,22 @@ export function createAnnotations(list, panel, dialog, status) {
   let pendingNote;
   const noteText = dialog.querySelector('textarea');
   const undo = panel.querySelector('#annotation-undo');
+  const savePrompt = document.querySelector('#annotation-save');
 
   function draw(layer, mark) {
     const angle = Number(layer.dataset.rotation);
     const points = mark.points.map(point => rotatePoint(point, angle));
     const shape = document.createElementNS(SVG,
-        mark.kind === 'highlight' ? 'polygon' : mark.kind === 'pen' ? 'polyline' : 'circle');
+        mark.kind === 'highlight' ? 'polygon' : mark.kind === 'pen' ? 'polyline' : 'path');
     shape.classList.add('annotation-' + mark.kind);
     if (mark.kind === 'note') {
-      shape.setAttribute('cx', points[0][0] * 100);
-      shape.setAttribute('cy', points[0][1] * 100);
-      shape.setAttribute('r', '1.1');
+      const [x, y] = points[0].map(value => value * 100);
+      shape.setAttribute('d', `M${x} ${y} v-2 q0-.55.55-.55 h2.6 q.55 0 .55.55
+          v1.55 q0 .55-.55.55 h-2.05 l-1.1 .85 z`);
       shape.setAttribute('role', 'button');
       shape.setAttribute('tabindex', '0');
       shape.setAttribute('aria-label', 'Read or edit note');
-      const open = () => showNote(mark);
+      const open = () => { if (mode !== 'delete') showNote(mark); };
       shape.addEventListener('click', open);
       shape.addEventListener('keydown', event => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -40,6 +41,12 @@ export function createAnnotations(list, panel, dialog, status) {
     } else {
       shape.setAttribute('points', points.map(([x, y]) => [x * 100, y * 100].join(',')).join(' '));
     }
+    shape.addEventListener('click', event => {
+      if (mode !== 'delete') return;
+      event.stopPropagation();
+      marks = marks.filter(other => other !== mark && (!mark.group || other.group !== mark.group));
+      save();
+    });
     layer.append(shape);
     return shape;
   }
@@ -56,6 +63,7 @@ export function createAnnotations(list, panel, dialog, status) {
 
   function save() {
     refresh();
+    savePrompt.hidden = false;
     if (key) chrome.storage.local.set({[key]: marks}).catch(error => {
       status.textContent = 'Could not save annotations';
       console.warn(error);
@@ -144,11 +152,9 @@ export function createAnnotations(list, panel, dialog, status) {
     }
   }
 
-  // Keep an existing text selection when the user opens the tools popover.
-  document.querySelector('[popovertarget="annotation-tools"]')
-      .addEventListener('mousedown', event => event.preventDefault());
-  panel.querySelector('#annotation-highlight').addEventListener('mousedown', event => event.preventDefault());
-  panel.querySelector('#annotation-highlight').addEventListener('click', highlight);
+  list.addEventListener('pointerup', () => {
+    if (mode === 'highlight' && !window.getSelection()?.isCollapsed) highlight();
+  });
   for (const button of panel.querySelectorAll('[data-tool]')) {
     button.addEventListener('click', () => {
       selectTool(button.dataset.tool === mode ? 'read' : button.dataset.tool);
@@ -165,6 +171,7 @@ export function createAnnotations(list, panel, dialog, status) {
   });
 
   return {
+    getMarks() { return structuredClone(marks); },
     async load(progressKey) {
       key = 'annotations:' + progressKey;
       const stored = (await chrome.storage.local.get(key))[key];
@@ -181,7 +188,7 @@ export function createAnnotations(list, panel, dialog, status) {
       page.append(layer);
       for (const mark of marks) if (mark.page === pageNumber) draw(layer, mark);
       layer.addEventListener('pointerdown', event => {
-        if (mode === 'read' || event.button !== 0 || event.target !== layer) return;
+        if ((mode !== 'pen' && mode !== 'note') || event.button !== 0 || event.target !== layer) return;
         event.preventDefault();
         const bounds = layer.getBoundingClientRect();
         const location = e => point(bounds, e.clientX, e.clientY, angle);

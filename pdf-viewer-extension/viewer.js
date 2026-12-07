@@ -412,7 +412,20 @@ function createThumbnails(pageCount) {
   }
 }
 
-document.querySelector('#toggle-sidebar').addEventListener('click', () => { sidebar.hidden = !sidebar.hidden; });
+const sidebarToggle = document.querySelector('#toggle-sidebar');
+sidebarToggle.setAttribute('aria-controls', 'sidebar');
+sidebarToggle.setAttribute('aria-expanded', 'false');
+sidebarToggle.addEventListener('click', () => {
+  const open = sidebar.dataset.open !== 'true';
+  sidebar.dataset.open = String(open);
+  sidebar.inert = !open;
+  sidebarToggle.setAttribute('aria-expanded', String(open));
+  // Refit after the panel reaches its final width, including reduced motion.
+  sidebar.getBoundingClientRect();
+  Promise.allSettled(sidebar.getAnimations().map(animation => animation.finished)).then(() => {
+    if (sidebar.dataset.open === String(open) && records.size) fitPage(true).catch(console.warn);
+  });
+});
 document.querySelector('#show-thumbnails').addEventListener('click', () => setSidebarTab(false));
 document.querySelector('#show-outline').addEventListener('click', () => setSidebarTab(true));
 document.querySelector('#show-find').addEventListener('click', () => { findBar.hidden = false; findQuery.focus(); });
@@ -604,7 +617,7 @@ async function fitPage(widthOnly, usePointer = false) {
     records.get(page).dimensions = sideways ? {width: height, height: width} : {width, height};
   }
   const style = getComputedStyle(list);
-  const horizontalInset = widthOnly ? 0 : parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  const horizontalInset = widthOnly ? 4 : parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
   const gutter = pages.length === 2 ? parseFloat(style.columnGap) : 0;
   const width = sizes.reduce((sum, size) => sum + size.width, 0);
   const widthZoom = (list.clientWidth - horizontalInset - gutter) / (width * BASE_SCALE);
@@ -744,23 +757,48 @@ function showPrintRange() {
   printLast.setCustomValidity('');
   printRange.showModal();
 }
-document.querySelector('#download').addEventListener('click', downloadDocument);
-
-async function downloadDocument() {
-  if (!originalBytes) return;
-  const objectUrl = URL.createObjectURL(new Blob([originalBytes], {type: 'application/pdf'}));
+document.querySelector('#download').addEventListener('click', () => downloadDocument());
+const saveAnnotated = document.querySelector('#save-annotated-pdf');
+const annotationSave = document.querySelector('#annotation-save');
+document.querySelector('#dismiss-annotation-save').addEventListener('click', () => {
+  annotationSave.hidden = true;
+});
+document.querySelector('#annotation-export').addEventListener('click', () => {
+  document.querySelector('#annotation-tools').hidePopover();
+  saveAnnotated.click();
+});
+saveAnnotated.addEventListener('click', async () => {
+  if (!engine || !originalBytes || saveAnnotated.disabled) return;
+  saveAnnotated.disabled = true;
+  const marks = annotations.getMarks();
   try {
-    const safeName = fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'document.pdf';
-    const options = {filename: safeName, conflictAction: 'uniquify'};
+    const bytes = marks.length ? await engine.saveAnnotations(marks) : originalBytes;
+    const name = fileName.replace(/\.pdf$/i, '') + ' (annotated).pdf';
+    if (await downloadDocument(bytes, name, true) &&
+        JSON.stringify(marks) === JSON.stringify(annotations.getMarks())) annotationSave.hidden = true;
+  } catch (error) {
+    status.textContent = 'Could not save annotations to PDF';
+    console.error(error);
+  } finally {
+    saveAnnotated.disabled = false;
+  }
+});
+
+async function downloadDocument(data = originalBytes, name = fileName, saveAs = false) {
+  if (!data) return false;
+  const objectUrl = URL.createObjectURL(new Blob([data], {type: 'application/pdf'}));
+  try {
+    const safeName = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'document.pdf';
+    const options = {filename: safeName, conflictAction: 'uniquify', saveAs};
     try {
       await chrome.downloads.download({url: objectUrl, ...options});
       status.textContent = 'Download started';
-      return;
+      return true;
     } catch (error) {
       // Some browser contexts cannot hand an object URL to the download manager.
-      if (originalBytes.byteLength > 32 * 1024 * 1024) throw error;
+      if (saveAs || data.byteLength > 32 * 1024 * 1024) throw error;
     }
-    const bytes = new Uint8Array(originalBytes);
+    const bytes = new Uint8Array(data);
     const encoded = [];
     const chunkSize = 48 * 1024; // A multiple of 3 keeps base64 chunks joinable.
     for (let offset = 0; offset < bytes.length; offset += chunkSize) {
@@ -774,9 +812,11 @@ async function downloadDocument() {
     const url = 'data:application/pdf;base64,' + encoded.join('');
     await chrome.downloads.download({url, ...options});
     status.textContent = 'Download started';
+    return true;
   } catch (error) {
     status.textContent = 'Download failed';
     console.error('PDF download failed', error);
+    return false;
   } finally {
     setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
   }

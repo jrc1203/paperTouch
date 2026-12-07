@@ -14,9 +14,9 @@ export class PdfJsEngine {
   async load(data, {url} = {}) {
     this.sourceUrl = url;
     // PDF.js transfers its input to a worker. Keep the original for Download.
-    const loadingTask = pdfjs.getDocument({data: new Uint8Array(data.slice(0)),
+    this.loadingTask = pdfjs.getDocument({data: new Uint8Array(data.slice(0)),
       docBaseUrl: url});
-    this.document = await loadingTask.promise;
+    this.document = await this.loadingTask.promise;
     return this.getMetadata();
   }
 
@@ -28,6 +28,53 @@ export class PdfJsEngine {
     const page = await this.document.getPage(pageNumber);
     const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
     return {width: viewport.width, height: viewport.height};
+  }
+
+  async saveAnnotations(marks) {
+    const storage = this.document.annotationStorage;
+    const keys = [];
+    const {HIGHLIGHT, INK, FREETEXT} = pdfjs.AnnotationEditorType;
+    try {
+      for (const [index, mark] of marks.entries()) {
+        const page = await this.document.getPage(mark.page);
+        const viewport = page.getViewport({scale: 1});
+        const points = mark.points.map(([x, y]) =>
+          viewport.convertToPdfPoint(x * viewport.width, y * viewport.height));
+        const xs = points.map(point => point[0]);
+        const ys = points.map(point => point[1]);
+        const rect = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+        const data = {pageIndex: mark.page - 1, rect, rotation: 0, opacity: 1};
+        if (mark.kind === 'highlight') {
+          const [left, bottom, right, top] = rect;
+          Object.assign(data, {annotationType: HIGHLIGHT, color: [255, 212, 66], opacity: .38,
+            quadPoints: [left, top, right, top, left, bottom, right, bottom],
+            outlines: [[left, top, right, top, right, bottom, left, bottom]]});
+        } else if (mark.kind === 'pen') {
+          const lines = points.flatMap(([x, y]) => [NaN, NaN, NaN, NaN, x, y]);
+          Object.assign(data, {annotationType: INK, color: [226, 69, 66], thickness: 1.5,
+            rect: [rect[0] - 2, rect[1] - 2, rect[2] + 2, rect[3] + 2],
+            paths: {points: [points.flat()], lines: [lines]}});
+        } else if (mark.kind === 'note') {
+          const [x, y] = points[0];
+          const [pageLeft, pageBottom, pageRight, pageTop] = page.view;
+          const boxWidth = Math.min(200, pageRight - pageLeft);
+          const boxHeight = Math.min(45, pageTop - pageBottom);
+          const left = Math.max(pageLeft, Math.min(x, pageRight - boxWidth));
+          const bottom = Math.max(pageBottom, Math.min(y - boxHeight, pageTop - boxHeight));
+          Object.assign(data, {annotationType: FREETEXT, color: [40, 36, 25], fontSize: 10,
+            rect: [left, bottom, left + boxWidth, bottom + boxHeight], value: mark.text});
+        } else {
+          continue;
+        }
+        // PDF.js's worker recognizes this prefix for new editor annotations.
+        const key = 'pdfjs_internal_editor_' + index;
+        keys.push(key);
+        storage.setValue(key, data);
+      }
+      return keys.length ? await this.document.saveDocument() : await this.document.getData();
+    } finally {
+      for (const key of keys) storage.remove(key);
+    }
   }
 
   async renderPage(pageNumber, canvas, {
@@ -200,9 +247,9 @@ export class PdfJsEngine {
   }
 
   async destroy() {
-    if (this.document) {
-      await this.document.destroy();
-      this.document = null;
-    }
+    const loadingTask = this.loadingTask;
+    this.loadingTask = null;
+    this.document = null;
+    await loadingTask?.destroy();
   }
 }
