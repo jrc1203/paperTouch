@@ -835,8 +835,7 @@ saveAnnotated.addEventListener('click', async () => {
   try {
     const bytes = marks.length ? await engine.saveAnnotations(marks) : originalBytes;
     const name = fileName.replace(/\.pdf$/i, '') + ' (annotated).pdf';
-    if (await downloadDocument(bytes, name, true) &&
-        JSON.stringify(marks) === JSON.stringify(annotations.getMarks())) annotationSave.hidden = true;
+    if (await downloadDocument(bytes, name, true)) annotations.acknowledgeExport(marks);
   } catch (error) {
     status.textContent = 'Could not save annotations to PDF';
     console.error(error);
@@ -845,6 +844,26 @@ saveAnnotated.addEventListener('click', async () => {
   }
 });
 
+function waitForDownload(id) {
+  return new Promise((resolve, reject) => {
+    function finish(state) {
+      if (state !== 'complete' && state !== 'interrupted') return;
+      chrome.downloads.onChanged.removeListener(onChanged);
+      resolve(state === 'complete');
+    }
+    function onChanged(change) {
+      if (change.id === id) finish(change.state?.current);
+    }
+    chrome.downloads.onChanged.addListener(onChanged);
+    // The download can finish before download() returns its ID.
+    chrome.downloads.search({id}).then(([item]) => finish(item?.state ?? 'interrupted'))
+        .catch(error => {
+          chrome.downloads.onChanged.removeListener(onChanged);
+          reject(error);
+        });
+  });
+}
+
 async function downloadDocument(data = originalBytes, name = fileName, saveAs = false) {
   if (!data) return false;
   const objectUrl = URL.createObjectURL(new Blob([data], {type: 'application/pdf'}));
@@ -852,8 +871,13 @@ async function downloadDocument(data = originalBytes, name = fileName, saveAs = 
     const safeName = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'document.pdf';
     const options = {filename: safeName, conflictAction: 'uniquify', saveAs};
     try {
-      await chrome.downloads.download({url: objectUrl, ...options});
+      const id = await chrome.downloads.download({url: objectUrl, ...options});
       status.textContent = 'Download started';
+      if (saveAs && !await waitForDownload(id)) {
+        status.textContent = 'Download did not complete';
+        return false;
+      }
+      if (saveAs) status.textContent = 'Annotated PDF saved';
       return true;
     } catch (error) {
       // Some browser contexts cannot hand an object URL to the download manager.

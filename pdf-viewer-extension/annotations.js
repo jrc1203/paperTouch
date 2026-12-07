@@ -16,6 +16,25 @@ export function createAnnotations(list, panel, dialog, status) {
   const noteText = dialog.querySelector('textarea');
   const undo = panel.querySelector('#annotation-undo');
   const savePrompt = document.querySelector('#annotation-save');
+  let needsExport = false;
+
+  function warnBeforeLeaving(event) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+
+  function setExportPending(pending) {
+    needsExport = pending;
+    if (pending) window.addEventListener('beforeunload', warnBeforeLeaving);
+    else window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }
+
+  function persist() {
+    if (key) chrome.storage.local.set({[key]: {marks, needsExport}}).catch(error => {
+      status.textContent = 'Could not save annotations';
+      console.warn(error);
+    });
+  }
 
   function draw(layer, mark) {
     const angle = Number(layer.dataset.rotation);
@@ -63,11 +82,9 @@ export function createAnnotations(list, panel, dialog, status) {
 
   function save() {
     refresh();
+    setExportPending(true);
     savePrompt.hidden = false;
-    if (key) chrome.storage.local.set({[key]: marks}).catch(error => {
-      status.textContent = 'Could not save annotations';
-      console.warn(error);
-    });
+    persist();
   }
 
   function showNote(mark) {
@@ -172,10 +189,24 @@ export function createAnnotations(list, panel, dialog, status) {
 
   return {
     getMarks() { return structuredClone(marks); },
+    acknowledgeExport(exportedMarks) {
+      if (JSON.stringify(exportedMarks) !== JSON.stringify(marks)) return;
+      setExportPending(false);
+      savePrompt.hidden = true;
+      persist();
+    },
     async load(progressKey) {
       key = 'annotations:' + progressKey;
       const stored = (await chrome.storage.local.get(key))[key];
-      if (Array.isArray(stored)) marks = stored;
+      if (Array.isArray(stored)) {
+        marks = stored;
+        setExportPending(marks.length > 0);
+        savePrompt.hidden = !needsExport;
+      } else if (Array.isArray(stored?.marks)) {
+        marks = stored.marks;
+        setExportPending(stored.needsExport === true);
+        savePrompt.hidden = !needsExport;
+      }
       refresh();
     },
     attach(page, pageNumber, angle) {

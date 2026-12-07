@@ -95,7 +95,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 #pages { flex: 1; min-width: 0; height: 100%; padding: 12px 14px 32px; overflow: auto; }
 #pages.two-page { --spread-gutter: 2px; column-gap: var(--spread-gutter); }
 #pages.fit-width { padding-inline: 2px; }
-#pages.fit-width .page { box-shadow: none; }
+#pages.fit-width:not(.two-page) .page { box-shadow: none; }
 .page-spread { display: flex; justify-content: safe center; align-items: flex-start;
   gap: var(--spread-gutter); }
 .page-spread .page { flex: none; margin: 0 0 5px; }
