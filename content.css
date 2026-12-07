@@ -1,0 +1,59 @@
+/* The overlay and control never intercept PDF clicks, selection, or scrolling. */
+#pdf-reading-mode-overlay {
+  position: fixed;
+  inset: 56px 0 0;
+  z-index: 2147483646;
+  display: none;
+  pointer-events: none;
+  background-repeat: repeat;
+}
+
+#pdf-reading-mode-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse at 22% 18%, rgba(111, 73, 29, 0.14), transparent 34%),
+    radial-gradient(ellipse at 78% 82%, rgba(255, 245, 215, 0.20), transparent 38%);
+  opacity: var(--paper-aging, 0.38);
+  animation: paper-aging-drift 70s ease-in-out infinite alternate;
+}
+
+html[data-pdf-reading-mode="dark"] #pdf-reading-mode-overlay::after {
+  display: none;
+}
+
+@keyframes paper-aging-drift {
+  from { background-position: 12% 16%, 82% 78%; }
+  to { background-position: 34% 31%, 61% 64%; }
+}
+
+#pdf-reading-mode-button {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 2147483647;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid rgba(80, 80, 80, 0.35);
+  border-radius: 50%;
+  background: rgba(35, 35, 35, 0.8);
+  color: #fff;
+  font: 600 15px/1 Arial, sans-serif;
+  text-align: center;
+  cursor: pointer;
+  opacity: 0.2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+}
+
+#pdf-reading-mode-button:hover,
+#pdf-reading-mode-button:focus-visible {
+  opacity: 1;
+}
+
+#pdf-reading-mode-button:focus-visible {
+  outline: 2px solid #6ba8ff;
+  outline-offset: 2px;
+}

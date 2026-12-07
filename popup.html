@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF Reading Settings</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header>
+      <span class="mark" aria-hidden="true">P</span>
+      <div>
+        <h1>Reading paper</h1>
+        <p id="mode">Current mode: Normal</p>
+      </div>
+    </header>
+
+    <label class="color-row" for="color">
+      <span>Paper tone</span>
+      <input id="color" type="color" value="#e8d7b2">
+    </label>
+
+    <label class="slider-row" for="tint">
+      <span>Warmth <output id="tint-value"></output></span>
+      <input id="tint" type="range" min="55" max="100" step="1" value="92">
+    </label>
+    <label class="slider-row" for="grain">
+      <span>Paper grain <output id="grain-value"></output></span>
+      <input id="grain" type="range" min="0" max="32" step="1" value="16">
+    </label>
+    <label class="slider-row" for="aging">
+      <span>Age variation <output id="aging-value"></output></span>
+      <input id="aging" type="range" min="0" max="70" step="1" value="38">
+    </label>
+    <label class="slider-row" for="edgeWear">
+      <span>Soft edge wear <output id="edgeWear-value"></output></span>
+      <input id="edgeWear" type="range" min="0" max="70" step="1" value="28">
+    </label>
+
+    <footer>
+      <button id="reset" type="button">Reset paper</button>
+      <span id="saved" role="status">Saved automatically</span>
+    </footer>
+    <p class="hint">Use the floating N/P/D button or Alt+P to change modes.</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
