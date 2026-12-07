@@ -33,6 +33,9 @@ let rotation = 0;
 let originalBytes;
 let fileName = 'document.pdf';
 let fitMode = null;
+let fittedPage;
+let fitRequest = 0;
+let pointerAnchor;
 let fileProgressKey;
 let progressTimer;
 let lastSavedProgress;
@@ -479,6 +482,7 @@ function createPagePlaceholders(pageCount, initialSize) {
 }
 
 function updatePageNumber() {
+  if (fitMode === 'page') return;
   const viewport = list.getBoundingClientRect();
   const center = viewport.top + viewport.height / 2;
   let closest = currentPage;
@@ -498,14 +502,23 @@ function updatePageNumber() {
   pageNumberInput.value = String(currentPage);
 }
 
-function goToPage(pageNumber) {
+function goToPage(pageNumber, refit = true) {
   const bounded = Math.max(1, Math.min(records.size, Math.round(pageNumber)));
   const page = list.querySelector(`[data-page-number="${bounded}"]`);
   if (!page) return;
   currentPage = bounded;
   scheduleProgressSave();
   pageNumberInput.value = String(bounded);
-  page.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
+  if (fitMode === 'page') {
+    const oldSurface = fittedPage?.closest('.page-spread') ?? fittedPage;
+    oldSurface?.classList.remove('fit-current');
+    fittedPage = page;
+    (page.closest('.page-spread') ?? page).classList.add('fit-current');
+    list.scrollTop = 0;
+    if (refit) fitPage(false).catch(console.warn);
+  } else {
+    page.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
+  }
   renderPage(page);
   return page;
 }
@@ -532,22 +545,56 @@ function dimensionsForView(dimensions) {
   return {width: width * BASE_SCALE * zoom, height: height * BASE_SCALE * zoom};
 }
 
-function setZoom(value, minimum = 5, fit = null) {
-  const page = currentPage;
+function setZoom(value, minimum = 5, fit = null, page = currentPage, anchor = null) {
+  fitRequest++;
   zoom = Math.max(minimum / 100, Math.min(5, Number(value) / 100));
   zoomInput.value = String(Math.round(zoom * 100));
   fitMode = fit;
+  if (fit !== 'page') {
+    (fittedPage?.closest('.page-spread') ?? fittedPage)?.classList.remove('fit-current');
+    fittedPage = undefined;
+  }
+  list.classList.toggle('fit-single', fit === 'page');
   refreshPageRenders();
-  if (records.size) goToPage(page);
+  if (!records.size) return;
+  goToPage(page, false);
+  if (anchor) {
+    const bounds = anchor.page.getBoundingClientRect();
+    list.scrollBy({
+      left: bounds.left + bounds.width * anchor.x - anchor.clientX,
+      top: bounds.top + bounds.height * anchor.y - anchor.clientY,
+      behavior: 'instant',
+    });
+  }
 }
 
-async function fitPage(widthOnly) {
+list.addEventListener('pointermove', event => {
+  const page = event.target.closest('.page');
+  if (!page) return;
+  const bounds = page.getBoundingClientRect();
+  pointerAnchor = {page, clientX: event.clientX, clientY: event.clientY,
+    x: (event.clientX - bounds.left) / bounds.width,
+    y: (event.clientY - bounds.top) / bounds.height};
+});
+
+async function fitPage(widthOnly, usePointer = false) {
   if (!records.size) return;
+  const request = ++fitRequest;
+  const anchor = widthOnly && usePointer && visiblePages.has(pointerAnchor?.page)
+    ? pointerAnchor : null;
+  const target = anchor ? records.get(anchor.page).pageNumber : currentPage;
   const spread = list.classList.contains('two-page');
-  const first = spread ? currentPage - (currentPage - 1) % 2 : currentPage;
+  const first = spread ? target - (target - 1) % 2 : target;
   const pages = [first];
   if (spread && first < records.size) pages.push(first + 1);
   const sizes = await Promise.all(pages.map(page => engine.getPageSize(page, 1, rotation)));
+  if (request !== fitRequest) return;
+  const sideways = rotation % 180 !== 0;
+  for (const [index, number] of pages.entries()) {
+    const page = list.querySelector(`[data-page-number="${number}"]`);
+    const {width, height} = sizes[index];
+    records.get(page).dimensions = sideways ? {width: height, height: width} : {width, height};
+  }
   const style = getComputedStyle(list);
   const horizontalInset = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
   const gutter = spread ? parseFloat(style.columnGap) : 0;
@@ -555,15 +602,26 @@ async function fitPage(widthOnly) {
       (spread && sizes.length === 1 ? 2 : 1);
   const widthZoom = (list.clientWidth - horizontalInset - gutter) / (width * BASE_SCALE);
   const height = Math.max(...sizes.map(size => size.height));
-  const heightZoom = (list.clientHeight - 76) / (height * BASE_SCALE);
-  setZoom(Math.floor(Math.min(widthZoom, widthOnly ? Infinity : heightZoom) * 100),
-      5, widthOnly ? 'width' : 'page');
+  const verticalInset = widthOnly ? 0 : 20;
+  const heightZoom = (list.clientHeight - verticalInset) / (height * BASE_SCALE);
+  setZoom(Math.min(widthZoom, widthOnly ? Infinity : heightZoom) * 100,
+      1, widthOnly ? 'width' : 'page', target, anchor);
 }
 
 let wheelZoom = 0;
 let wheelFrame = 0;
+let lastFitTurn = -Infinity;
 document.addEventListener('wheel', event => {
-  if (!event.ctrlKey && !event.metaKey) return;
+  if (!event.ctrlKey && !event.metaKey) {
+    if (fitMode === 'page' && event.deltaY && list.contains(event.target)) {
+      event.preventDefault();
+      if (event.timeStamp - lastFitTurn > 300) {
+        lastFitTurn = event.timeStamp;
+        turnBookPage(Math.sign(event.deltaY), false);
+      }
+    }
+    return;
+  }
   event.preventDefault();
   if (!records.size) return;
   wheelZoom += event.deltaMode === 0 ? event.deltaY : event.deltaY * 16;
@@ -577,6 +635,10 @@ document.addEventListener('wheel', event => {
 
 function rotateBy(amount) {
   rotation = (rotation + amount + 360) % 360;
+  if (fitMode) {
+    fitPage(fitMode === 'width').catch(console.warn);
+    return;
+  }
   refreshPageRenders();
 }
 
@@ -594,7 +656,7 @@ zoomInput.addEventListener('keydown', event => {
 });
 document.querySelector('#zoom-in').addEventListener('click', () => setZoom(zoom * 110));
 document.querySelector('#zoom-out').addEventListener('click', () => setZoom(zoom * 100 / 1.1));
-document.querySelector('#fit-width').addEventListener('click', () => fitPage(true));
+document.querySelector('#fit-width').addEventListener('click', () => fitPage(true, true).catch(console.warn));
 document.querySelector('#fit-page').addEventListener('click', () => fitPage(false));
 document.querySelector('#rotate-right').addEventListener('click', event =>
   rotateBy(event.shiftKey ? -90 : 90));
@@ -606,14 +668,14 @@ bookButton.addEventListener('click', () => {
   scheduleProgressSave();
 });
 
-function turnBookPage(direction) {
+function turnBookPage(direction, animate = true) {
   if (!records.size) return;
   const spread = list.classList.contains('two-page');
   const first = spread ? currentPage - (currentPage - 1) % 2 : currentPage;
   const next = first + direction * (spread ? 2 : 1);
   if (next < 1 || next > records.size) return;
   const page = goToPage(next);
-  if (!page || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!page || !animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   pageTurn?.cancel();
   const surface = spread ? page.parentElement : page;
   pageTurn = surface.animate([
@@ -628,6 +690,7 @@ twoPageButton.addEventListener('click', () => {
 });
 
 function setSpread(enabled) {
+  (fittedPage?.closest('.page-spread') ?? fittedPage)?.classList.remove('fit-current');
   twoPageButton.setAttribute('aria-pressed', String(enabled));
   list.classList.toggle('two-page', enabled);
   const selectedPage = currentPage;
