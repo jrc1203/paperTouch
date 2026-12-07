@@ -38,9 +38,9 @@ export class PdfJsEngine {
     const context = canvas.getContext('2d', {alpha: false});
     // Preserve the displayed dimensions while limiting the backing bitmap.
     const ratio = Math.min(1, 4096 / viewport.width, 4096 / viewport.height,
-        Math.sqrt(8_000_000 / (viewport.width * viewport.height)));
-    canvas.width = Math.ceil(viewport.width * ratio);
-    canvas.height = Math.ceil(viewport.height * ratio);
+        Math.sqrt(9_000_000 / (viewport.width * viewport.height)));
+    canvas.width = Math.max(1, Math.round(viewport.width * ratio));
+    canvas.height = Math.max(1, Math.round(viewport.height * ratio));
     const task = page.render({canvasContext: context, viewport, intent,
       transform: [ratio, 0, 0, ratio, 0, 0]});
     return {

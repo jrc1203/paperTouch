@@ -28,7 +28,7 @@ let matchesByPage = new Map();
 let engine;
 let fallbackAvailable = false;
 let currentPage = 1;
-let zoom = 1;
+let zoom = .30;
 let rotation = 0;
 let originalBytes;
 let fileName = 'document.pdf';
@@ -37,7 +37,8 @@ let fileProgressKey;
 let progressTimer;
 let lastSavedProgress;
 let printRunning = false;
-const BASE_SCALE = 1.25;
+const BASE_SCALE = 300 / 72;
+let pageTurn;
 const smartCache = new Map();
 const SMART_CACHE_PIXELS = 8_000_000;
 
@@ -57,7 +58,8 @@ function scheduleProgressSave() {
 function saveProgress() {
   clearTimeout(progressTimer);
   if (!fileProgressKey) return;
-  const progress = {page: currentPage, zoom, fit: fitMode,
+  const progress = {page: currentPage, zoom, fit: fitMode, zoomDpi: 300,
+    book: bookButton.getAttribute('aria-pressed') === 'true',
     spread: list.classList.contains('two-page')};
   const serialized = JSON.stringify(progress);
   if (lastSavedProgress === serialized) return;
@@ -530,7 +532,7 @@ function dimensionsForView(dimensions) {
   return {width: width * BASE_SCALE * zoom, height: height * BASE_SCALE * zoom};
 }
 
-function setZoom(value, minimum = 25, fit = null) {
+function setZoom(value, minimum = 5, fit = null) {
   const page = currentPage;
   zoom = Math.max(minimum / 100, Math.min(5, Number(value) / 100));
   zoomInput.value = String(Math.round(zoom * 100));
@@ -597,6 +599,29 @@ document.querySelector('#fit-page').addEventListener('click', () => fitPage(fals
 document.querySelector('#rotate-right').addEventListener('click', event =>
   rotateBy(event.shiftKey ? -90 : 90));
 const twoPageButton = document.querySelector('#two-page');
+const bookButton = document.querySelector('#book-mode');
+bookButton.addEventListener('click', () => {
+  bookButton.setAttribute('aria-pressed',
+      String(bookButton.getAttribute('aria-pressed') !== 'true'));
+  scheduleProgressSave();
+});
+
+function turnBookPage(direction) {
+  if (!records.size) return;
+  const spread = list.classList.contains('two-page');
+  const first = spread ? currentPage - (currentPage - 1) % 2 : currentPage;
+  const next = first + direction * (spread ? 2 : 1);
+  if (next < 1 || next > records.size) return;
+  const page = goToPage(next);
+  if (!page || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  pageTurn?.cancel();
+  const surface = spread ? page.parentElement : page;
+  pageTurn = surface.animate([
+    {transform: `perspective(900px) translateX(${direction * 22}px) rotateY(${direction * -9}deg)`, opacity: .65},
+    {transform: 'none', opacity: 1},
+  ], {duration: 270, easing: 'ease-out'});
+}
+
 twoPageButton.addEventListener('click', () => {
   setSpread(!list.classList.contains('two-page'));
   if (fitMode) fitPage(fitMode === 'width').catch(console.warn);
@@ -788,6 +813,13 @@ document.addEventListener('keydown', event => {
     if (document.fullscreenElement) document.exitFullscreen();
     return;
   }
+  if (bookButton.getAttribute('aria-pressed') === 'true' &&
+      !event.ctrlKey && !event.metaKey && !event.altKey &&
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    event.preventDefault();
+    turnBookPage(event.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
   if ((event.key === ' ' && event.shiftKey) || event.key === 'PageUp' ||
       event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
     event.preventDefault();
@@ -833,10 +865,12 @@ async function openPdf() {
       console.warn('Could not load PDF progress', error);
     }
     if (Number.isFinite(saved?.zoom)) {
-      zoom = Math.max(.05, Math.min(5, saved.zoom));
+      const previousScale = saved.zoomDpi === 300 ? 1 : 1.25 / BASE_SCALE;
+      zoom = Math.max(.05, Math.min(5, saved.zoom * previousScale));
       zoomInput.value = String(Math.round(zoom * 100));
     }
     createPagePlaceholders(metadata.pageCount, firstPageSize);
+    if (saved?.book === true) bookButton.setAttribute('aria-pressed', 'true');
     if (saved?.spread === true) setSpread(true);
     if (Number.isInteger(saved?.page)) goToPage(saved.page);
     if (saved?.fit === 'width' || saved?.fit === 'page') {

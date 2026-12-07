@@ -1,4 +1,4 @@
-# Chrome Style PDF Reader
+# SimpleView
 
 This unpacked Chrome extension opens PDFs in a local PDF.js viewer with
 Normal, Paper, Night Paper, and Smart Dark modes.
@@ -21,6 +21,12 @@ extension folder when copying it to another computer. Chrome uses the
 reading preferences and progress.
 
 ## Reading controls
+
+- Open **⋮ → Book turns** for animated Left and Right Arrow navigation.
+  With two-page view enabled, each turn advances one spread.
+- **100%** uses a 300-pixels-per-inch viewing scale. An A4 page is about
+  2480 × 3508 pixels at this scale. Use the fit buttons for a smaller view.
+  Print preparation has its own resolution and memory limits.
 
 - Click the floating button or press **Alt+P** to cycle reading modes.
 - Open **More viewer options → Paper settings** to adjust tint, grain, age
