@@ -19,6 +19,10 @@ button { border: 0; border-radius: 4px; padding: 7px 9px; color: #e8eaed;
 button:hover { background: #5f6368; }
 button:focus-visible, input:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 1px; }
 .icon-button { width: 32px; height: 32px; padding: 0; font-size: 20px; }
+.icon-button svg { width: 18px; height: 18px; vertical-align: middle;
+  fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round; }
+.icon-button:disabled { opacity: .45; cursor: default; }
 input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   background: #202124; color: #f1f3f4; text-align: center; }
 #page-number { width: 44px; }
@@ -128,6 +132,23 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 #two-page[aria-pressed="true"] { background: #49566a; }
 #paper-settings label { display: flex; justify-content: space-between; }
 #paper-settings input { width: 100%; margin: 4px 0 10px; }
+#paper-defaults { background: #435878; }
+.paper-wear { display: none; }
+:root[data-reading-mode="paper"] .paper-wear {
+  display: block; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+}
+.paper-wear::before, .paper-wear::after {
+  content: ""; position: absolute; inset: 0;
+  background-size: 100% 100%; background-repeat: no-repeat;
+}
+.paper-wear::before {
+  background-image: var(--paper-marks-image); opacity: var(--paper-marks-opacity, .5);
+  mix-blend-mode: multiply;
+}
+.paper-wear::after {
+  background-image: var(--paper-nick-image); opacity: var(--paper-nicks-opacity, .8);
+}
+@media print { :root[data-reading-mode="paper"] .paper-wear { display: none; } }
 :root[data-reading-mode="night-paper"] .page { background-color: #777060; }
 :root[data-reading-mode="night-paper"] .page canvas {
   filter: sepia(.43) brightness(.48);

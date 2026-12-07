@@ -20,18 +20,29 @@
         <input id="zoom-value" type="number" min="25" max="500" step="10" value="100" aria-label="Zoom percentage">
         <span>%</span>
         <button id="zoom-in" class="icon-button" type="button" title="Zoom in" aria-label="Zoom in">+</button>
-        <button id="fit-width" type="button">Fit width</button>
-        <button id="fit-page" type="button">Fit page</button>
+        <button id="fit-width" class="icon-button" type="button" title="Fit width" aria-label="Fit width">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m9 9-3 3 3 3m6-6 3 3-3 3M6 12h12"/></svg>
+        </button>
+        <button id="fit-page" class="icon-button" type="button" title="Fit page" aria-label="Fit page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6m-6 5h6m-6 5h6"/></svg>
+        </button>
       </div>
       <div class="tool-group rotate-tools" aria-label="Rotate page">
-        <button id="rotate-left" class="icon-button" type="button" title="Rotate counterclockwise" aria-label="Rotate counterclockwise">↶</button>
-        <button id="rotate-right" class="icon-button" type="button" title="Rotate clockwise" aria-label="Rotate clockwise">↷</button>
+        <button id="rotate-right" class="icon-button" type="button" title="Rotate clockwise (Shift-click for counterclockwise)" aria-label="Rotate clockwise (Shift-click for counterclockwise)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9a8 8 0 1 0 1 6m-1-11v5h-5"/><path d="m12 8 4 4-4 4-4-4z"/></svg>
+        </button>
       </div>
-      <button id="show-find" type="button" aria-label="Find in document">Find</button>
+      <button id="show-find" class="icon-button" type="button" title="Find in document" aria-label="Find in document">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+      </button>
       <span id="status" role="status">Waiting for a PDF…</span>
       <div class="tool-group file-tools" aria-label="File actions">
-        <button id="download" type="button">Download</button>
-        <button id="print" type="button">Print</button>
+        <button id="download" class="icon-button" type="button" title="Download" aria-label="Download">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>
+        </button>
+        <button id="print" class="icon-button" type="button" title="Print" aria-label="Print">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3"/><path d="M7 14h10v7H7zM16 11h1"/></svg>
+        </button>
         <button type="button" class="icon-button more-tools" popovertarget="viewer-options"
             aria-label="More viewer options" title="More viewer options">⋮</button>
       </div>
@@ -79,6 +90,11 @@
       <input id="paper-tint" type="range" min="0" max="100" value="100">
       <label for="paper-grain">Paper grain <output for="paper-grain">16%</output></label>
       <input id="paper-grain" type="range" min="0" max="45" value="16">
+      <label for="paper-marks">Age marks <output for="paper-marks">50%</output></label>
+      <input id="paper-marks" type="range" min="0" max="100" value="50">
+      <label for="paper-nicks">Edge nicks <output for="paper-nicks">80%</output></label>
+      <input id="paper-nicks" type="range" min="0" max="100" value="80">
+      <button id="paper-defaults" type="button">Reset to defaults</button>
     </section>
     <button id="reading-mode" type="button" aria-label="Reading mode: Normal">N</button>
   </body>

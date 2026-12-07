@@ -57,3 +57,41 @@ export function paperGrain(pageNumber) {
       '<rect width="256" height="256" filter="url(#grain)"/></svg>';
   return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
 }
+
+export function paperWear(pageNumber) {
+  let seed = Math.imul(pageNumber, 0x9e3779b1) >>> 0;
+  function roll() {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return (seed >>> 0) / 4294967296;
+  }
+  const marks = [];
+  const edge = roll() < .5 ? 0 : 100;
+  if (roll() < .65) {
+    const y = 8 + roll() * 84;
+    marks.push(`<ellipse cx="${edge}" cy="${y}" rx="${2 + roll() * 7}"
+        ry="${3 + roll() * 10}" fill="url(#stain)"/>`);
+  }
+  if (roll() < .32) {
+    const x = 4 + roll() * 92;
+    const y = 4 + roll() * 92;
+    marks.push(`<ellipse cx="${x}" cy="${y}" rx=".7" ry=".45" fill="#77502b" opacity=".45"/>`);
+  }
+  let nick = '';
+  if (roll() < .18) {
+    const y = 5 + roll() * 88;
+    const inward = edge === 0 ? 1 : -1;
+    nick = `<path d="M${edge} ${y} l${inward * 1.1} .65
+        l${inward * .7} .22 l${-inward * .55} .45 L${edge} ${y + 2.4} Z" fill="#343434"/>`;
+  }
+  function image(content) {
+    if (!content) return 'none';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">' +
+        '<defs><radialGradient id="stain"><stop stop-color="#996533" stop-opacity=".38"/>' +
+        '<stop offset="1" stop-color="#996533" stop-opacity="0"/></radialGradient></defs>' +
+        content + '</svg>';
+    return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+  }
+  return {marks: image(marks.join('')), nick: image(nick)};
+}

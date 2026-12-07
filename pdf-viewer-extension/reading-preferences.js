@@ -11,8 +11,11 @@ export function initPaperSettings(panel) {
   const settings = [
     {input: panel.querySelector('#paper-tint'), key: 'paperTint', css: '--paper-tint', fallback: 100},
     {input: panel.querySelector('#paper-grain'), key: 'paperGrain', css: '--paper-grain-opacity', fallback: 16},
+    {input: panel.querySelector('#paper-marks'), key: 'paperMarks', css: '--paper-marks-opacity', fallback: 50},
+    {input: panel.querySelector('#paper-nicks'), key: 'paperNicks', css: '--paper-nicks-opacity', fallback: 80},
   ];
   const storage = chrome.storage.local;
+  const resetControls = [];
   for (const {input, key, css, fallback} of settings) {
     const output = panel.querySelector('output[for="' + input.id + '"]');
     let edited = false;
@@ -21,6 +24,10 @@ export function initPaperSettings(panel) {
       output.value = input.value + '%';
       document.documentElement.style.setProperty(css, input.valueAsNumber / 100);
     }
+    resetControls.push(() => {
+      edited = true;
+      apply(fallback);
+    });
     input.addEventListener('input', () => {
       edited = true;
       apply(input.valueAsNumber);
@@ -36,4 +43,9 @@ export function initPaperSettings(panel) {
       if (area === 'local' && changes[key]) apply(changes[key].newValue);
     });
   }
+  panel.querySelector('#paper-defaults').addEventListener('click', () => {
+    for (const reset of resetControls) reset();
+    const defaults = Object.fromEntries(settings.map(({key, fallback}) => [key, fallback]));
+    storage.set(defaults).catch(error => console.warn('Could not reset paper settings', error));
+  });
 }

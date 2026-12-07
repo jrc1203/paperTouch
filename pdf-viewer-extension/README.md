@@ -23,7 +23,9 @@ reading preferences and progress.
 ## Reading controls
 
 - Click the floating button or press **Alt+P** to cycle reading modes.
-- Open **More viewer options → Paper settings** to adjust tint and grain.
+- Open **More viewer options → Paper settings** to adjust tint, grain, age
+  marks, and edge nicks. Wear varies by page and stays in place when you
+  scroll or reopen the book. **Reset to defaults** restores all four values.
   Changes preview live and are saved when the slider change is committed.
 - The extension remembers the page, zoom or fit choice, and spread layout
   for each PDF URL. Paper settings and reading mode apply across PDFs.

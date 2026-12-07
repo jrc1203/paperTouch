@@ -1,5 +1,5 @@
 import {PdfJsEngine} from './engine.js';
-import {initReadingModes, paperGrain} from './reading-modes.js';
+import {initReadingModes, paperGrain, paperWear} from './reading-modes.js';
 import {makeDarkCanvas} from './smart-dark.js';
 import {initPaperSettings, progressKey} from './reading-preferences.js';
 
@@ -86,6 +86,13 @@ function renderPage(pageElement) {
   if (existing) return existing.ready;
   const {pageNumber} = records.get(pageElement);
   pageElement.style.setProperty('--paper-grain', paperGrain(pageNumber));
+  const wear = paperWear(pageNumber);
+  const wearLayer = document.createElement('div');
+  wearLayer.className = 'paper-wear';
+  wearLayer.setAttribute('aria-hidden', 'true');
+  wearLayer.style.setProperty('--paper-marks-image', wear.marks);
+  wearLayer.style.setProperty('--paper-nick-image', wear.nick);
+  pageElement.append(wearLayer);
   const canvas = document.createElement('canvas');
   const textContainer = document.createElement('div');
   textContainer.className = 'textLayer';
@@ -96,7 +103,7 @@ function renderPage(pageElement) {
   highlights.setAttribute('aria-hidden', 'true');
   pageElement.prepend(canvas);
   pageElement.append(highlights, textContainer, linkContainer);
-  const active = {canvas, textContainer, linkContainer, highlights,
+  const active = {canvas, textContainer, linkContainer, highlights, wearLayer,
     controller: new AbortController()};
   activeRenders.set(pageElement, active);
   active.ready = paintPage(pageElement, pageNumber, active);
@@ -200,6 +207,7 @@ function releasePage(pageElement) {
   active.textContainer.remove();
   active.linkContainer.remove();
   active.highlights.remove();
+  active.wearLayer.remove();
   pageElement.style.removeProperty('--paper-grain');
   activeRenders.delete(pageElement);
 }
@@ -586,8 +594,8 @@ document.querySelector('#zoom-in').addEventListener('click', () => setZoom(zoom 
 document.querySelector('#zoom-out').addEventListener('click', () => setZoom(zoom * 100 / 1.1));
 document.querySelector('#fit-width').addEventListener('click', () => fitPage(true));
 document.querySelector('#fit-page').addEventListener('click', () => fitPage(false));
-document.querySelector('#rotate-left').addEventListener('click', () => rotateBy(-90));
-document.querySelector('#rotate-right').addEventListener('click', () => rotateBy(90));
+document.querySelector('#rotate-right').addEventListener('click', event =>
+  rotateBy(event.shiftKey ? -90 : 90));
 const twoPageButton = document.querySelector('#two-page');
 twoPageButton.addEventListener('click', () => {
   setSpread(!list.classList.contains('two-page'));
