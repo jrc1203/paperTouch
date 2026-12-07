@@ -72,6 +72,18 @@ export class PdfJsEngine {
     }
   }
 
+  async resolveFragmentDestination(url) {
+    if (typeof url !== 'string' || !url.startsWith('#')) return null;
+    const fragment = url.slice(1);
+    const parameters = new URLSearchParams(fragment);
+    const page = Number(parameters.get('page'));
+    if (Number.isInteger(page) && page > 0 && page <= this.document.numPages) return page;
+    const name = parameters.get('nameddest') || parameters.get('dest');
+    if (name) return this.resolveDestination(name);
+    try { return this.resolveDestination(decodeURIComponent(fragment)); }
+    catch { return null; }
+  }
+
   async getPageLinks(pageNumber, {scale = 1.25, rotation = 0} = {}) {
     const page = await this.document.getPage(pageNumber);
     const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
@@ -80,11 +92,13 @@ export class PdfJsEngine {
         .filter(item => item.annotationType === pdfjs.AnnotationType.LINK)
         .map(async item => {
           const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(item.rect);
+          const url = item.url || item.unsafeUrl || null;
           return {
             rect: {left: Math.min(x1, x2), top: Math.min(y1, y2),
               width: Math.abs(x2 - x1), height: Math.abs(y2 - y1)},
-            url: item.url || item.unsafeUrl || null,
-            pageNumber: await this.resolveDestination(item.dest),
+            url,
+            pageNumber: await this.resolveDestination(item.dest) ||
+                await this.resolveFragmentDestination(url),
           };
         }));
   }

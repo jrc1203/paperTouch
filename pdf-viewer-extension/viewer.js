@@ -131,7 +131,13 @@ function drawLinks(container, links) {
     const anchor = document.createElement('a');
     anchor.className = 'pdf-link';
     anchor.style.cssText = `left:${link.rect.left}px;top:${link.rect.top}px;width:${link.rect.width}px;height:${link.rect.height}px`;
-    if (link.url) {
+    if (Number.isInteger(link.pageNumber) && link.pageNumber > 0) {
+      anchor.href = `#page=${link.pageNumber}`;
+      anchor.addEventListener('click', event => {
+        event.preventDefault();
+        goToPage(link.pageNumber);
+      });
+    } else if (link.url) {
       try {
         const url = new URL(link.url);
         if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) continue;
@@ -139,12 +145,6 @@ function drawLinks(container, links) {
         anchor.target = '_blank';
         anchor.rel = 'noopener noreferrer';
       } catch { continue; }
-    } else if (link.pageNumber) {
-      anchor.href = `#page=${link.pageNumber}`;
-      anchor.addEventListener('click', event => {
-        event.preventDefault();
-        goToPage(link.pageNumber);
-      });
     } else continue;
     container.append(anchor);
   }
@@ -464,14 +464,28 @@ document.querySelector('#presentation').addEventListener('click', enterPresentat
 document.querySelector('#print').addEventListener('click', printDocument);
 document.querySelector('#download').addEventListener('click', downloadDocument);
 
-function downloadDocument() {
+async function downloadDocument() {
   if (!originalBytes) return;
-  const url = URL.createObjectURL(new Blob([originalBytes], {type: 'application/pdf'}));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  try {
+    const bytes = new Uint8Array(originalBytes);
+    const encoded = [];
+    const chunkSize = 48 * 1024; // A multiple of 3 keeps base64 chunks joinable.
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      const end = Math.min(offset + chunkSize, bytes.length);
+      let binary = '';
+      for (let start = offset; start < end; start += 32 * 1024) {
+        binary += String.fromCharCode(...bytes.subarray(start, Math.min(start + 32 * 1024, end)));
+      }
+      encoded.push(btoa(binary));
+    }
+    const safeName = fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'document.pdf';
+    const url = 'data:application/pdf;base64,' + encoded.join('');
+    await chrome.downloads.download({url, filename: safeName, conflictAction: 'uniquify'});
+    status.textContent = 'Download started';
+  } catch (error) {
+    status.textContent = 'Download failed';
+    console.error('PDF download failed', error);
+  }
 }
 
 async function printDocument() {
@@ -480,26 +494,33 @@ async function printDocument() {
   const printCanvases = [];
   try {
     status.textContent = 'Preparing print…';
-    let totalArea = 0;
-    const sizes = [];
-    for (let pageNumber = 1; pageNumber <= records.size; pageNumber++) {
-      const size = await engine.getPageSize(pageNumber, 1, rotation);
-      sizes.push(size);
-      totalArea += size.width * size.height;
-    }
+    const pageSizes = await Promise.all(Array.from({length: records.size},
+      (_, index) => engine.getPageSize(index + 1, 1, rotation)));
+    const totalArea = pageSizes.reduce((sum, size) => sum + size.width * size.height, 0);
     const scale = Math.min(1.4, Math.sqrt(64_000_000 / totalArea));
-    for (let index = 0; index < records.size; index++) {
-      const pageNumber = index + 1;
-      const page = list.querySelector(`[data-page-number="${pageNumber}"]`);
-      observer.unobserve(page);
-      releasePage(page);
-      const canvas = document.createElement('canvas');
-      page.replaceChildren(canvas);
-      printCanvases.push({page, canvas});
-      const rendered = await engine.renderPage(pageNumber, canvas, {scale, rotation});
-      await rendered.task.promise;
-      page.style.width = `${rendered.width}px`;
-      page.style.height = `${rendered.height}px`;
+    const batchSize = 4;
+    for (let start = 0; start < records.size; start += batchSize) {
+      const jobs = [];
+      const end = Math.min(start + batchSize, records.size);
+      for (let index = start; index < end; index++) {
+        const pageNumber = index + 1;
+        const page = list.querySelector(`[data-page-number="${pageNumber}"]`);
+        observer.unobserve(page);
+        releasePage(page);
+        const canvas = document.createElement('canvas');
+        page.replaceChildren(canvas);
+        const printPage = {page, canvas};
+        printCanvases.push(printPage);
+        jobs.push((async () => {
+          const rendered = await engine.renderPage(pageNumber, canvas, {scale, rotation});
+          printPage.task = rendered.task;
+          await rendered.task.promise;
+          page.style.width = `${rendered.width}px`;
+          page.style.height = `${rendered.height}px`;
+        })());
+      }
+      await Promise.all(jobs);
+      status.textContent = `Preparing print… ${end}/${records.size}`;
     }
     window.addEventListener('afterprint', () => {
       for (const {page, canvas} of printCanvases) {
@@ -515,7 +536,8 @@ async function printDocument() {
     }, {once: true});
     window.print();
   } catch (error) {
-    for (const {page, canvas} of printCanvases) {
+    for (const {page, canvas, task} of printCanvases) {
+      task?.cancel();
       canvas.width = 0;
       canvas.height = 0;
       canvas.remove();

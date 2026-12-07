@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Chrome Style PDF Reader",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "A locally rendered PDF viewer with lazy page rendering.",
   "minimum_chrome_version": "151",
+  "permissions": ["downloads"],
   "mime_types_handler": {
     "application/pdf": {
       "handler_url": "viewer.html",

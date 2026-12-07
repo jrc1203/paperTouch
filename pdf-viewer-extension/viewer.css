@@ -79,7 +79,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 .textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
 .textLayer ::selection { background: rgb(80 140 255 / 45%); }
 .linkLayer { z-index: 3; pointer-events: none; }
-.pdf-link { position: absolute; pointer-events: auto; }
+.pdf-link { position: absolute; display: block; pointer-events: auto; cursor: pointer; }
 .pdf-link:hover { background: rgb(80 140 255 / 12%); outline: 1px solid rgb(80 140 255 / 40%); }
 .matchLayer { z-index: 1; pointer-events: none; }
 .search-hit { position: absolute; background: rgb(255 220 0 / 45%); }

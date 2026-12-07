@@ -26,8 +26,11 @@ and cleanup. Stage 2 adds zoom and rotation. Stage 3 implements outlines,
 links, thumbnails, search, and a selectable text layer through this interface.
 The viewer code uses only DocumentEngine methods and does not import PDF.js.
 Stage 4 adds printing from page canvases, downloading the buffered original,
-presentation mode, and a two-page layout. The print scale adapts to document
-length to keep total raster memory bounded.
+presentation mode, and a two-page layout. Downloads use Chrome's downloads API
+so the original filename and bytes reach Chrome's download manager. The print
+scale adapts to document length to keep total raster memory bounded, and pages
+render in small batches to avoid a long serial wait before the print dialog
+opens.
 
 Search returns page numbers and character ranges within text items. The viewer
 measures those ranges in the same text layer used for selection. A page jump
