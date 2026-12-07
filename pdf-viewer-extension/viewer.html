@@ -16,40 +16,45 @@
       </div>
       <div class="toolbar-center">
       <div class="tool-group page-tools" aria-label="Page navigation">
-        <input id="page-number" type="number" min="1" value="1" aria-label="Page number">
-        <span>/ <span id="page-count">—</span></span>
+        <div class="toolbar-field page-field" role="group" aria-label="Current page and total">
+          <input id="page-number" type="number" min="1" value="1" aria-label="Current page">
+          <span class="field-suffix">of <span id="page-count">—</span></span>
+        </div>
       </div>
       <div class="tool-group zoom-tools" aria-label="Zoom controls">
         <button id="zoom-out" class="icon-button" type="button" title="Zoom out" aria-label="Zoom out">−</button>
-        <input id="zoom-value" type="number" min="5" max="500" step="1" value="30" title="100% is 300 pixels per inch" aria-label="Zoom percentage">
-        <span>%</span>
+        <div class="toolbar-field zoom-field">
+          <input id="zoom-value" type="number" min="5" max="500" step="1" value="30" title="100% is 300 pixels per inch" aria-label="Zoom percentage">
+          <span class="field-suffix" aria-hidden="true">%</span>
+        </div>
         <button id="zoom-in" class="icon-button" type="button" title="Zoom in" aria-label="Zoom in">+</button>
-        <button id="fit-width" class="icon-button" type="button" title="Fit width" aria-label="Fit width">
+        <button id="fit-width" class="icon-button" type="button" title="Fit width" aria-label="Fit width" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m9 9-3 3 3 3m6-6 3 3-3 3M6 12h12"/></svg>
         </button>
-        <button id="fit-page" class="icon-button" type="button" title="Fit page" aria-label="Fit page">
+        <button id="fit-page" class="icon-button" type="button" title="Fit page" aria-label="Fit page" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6m-6 5h6m-6 5h6"/></svg>
         </button>
       </div>
-      <button id="show-find" class="icon-button" type="button" title="Find in document" aria-label="Find in document">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
-      </button>
-      </div>
-      <div class="tool-group file-tools" aria-label="File actions">
         <button id="rotate-right" class="icon-button" type="button" title="Rotate clockwise (Shift-click for counterclockwise)" aria-label="Rotate clockwise (Shift-click for counterclockwise)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-7 7m2-7h5V1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
         </button>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <button id="show-find" class="icon-button" type="button" title="Find in document" aria-label="Find in document">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+        </button>
+      </div>
+      <div class="tool-group file-tools" aria-label="File actions">
         <button id="download" class="icon-button" type="button" title="Download" aria-label="Download">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>
+        </button>
+        <button id="print" class="icon-button" type="button" title="Print" aria-label="Print">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3"/><path d="M7 14h10v7H7zM16 11h1"/></svg>
         </button>
         <button type="button" class="icon-button more-tools" popovertarget="viewer-options"
             aria-label="More viewer options" title="More viewer options">⋮</button>
       </div>
     </header>
     <section id="viewer-options" popover aria-label="Viewer options">
-        <button id="print" class="icon-button" type="button" title="Print" aria-label="Print">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3"/><path d="M7 14h10v7H7zM16 11h1"/></svg>
-        </button>
       <button id="book-mode" type="button" aria-pressed="false">Book turns</button>
       <button id="two-page" type="button" aria-pressed="false">Two-page view</button>
       <button id="presentation" type="button" popovertarget="viewer-options" popovertargetaction="hide">Present</button>

@@ -550,6 +550,8 @@ function setZoom(value, minimum = 5, fit = null, page = currentPage, anchor = nu
   zoom = Math.max(minimum / 100, Math.min(5, Number(value) / 100));
   zoomInput.value = String(Math.round(zoom * 100));
   fitMode = fit;
+  document.querySelector('#fit-width').setAttribute('aria-pressed', String(fit === 'width'));
+  document.querySelector('#fit-page').setAttribute('aria-pressed', String(fit === 'page'));
   if (fit !== 'page') {
     (fittedPage?.closest('.page-spread') ?? fittedPage)?.classList.remove('fit-current');
     fittedPage = undefined;
@@ -793,7 +795,7 @@ async function printDocument(first, last) {
     document.body.classList.remove('print-ready');
     printRunning = false;
     printButton.disabled = false;
-    status.textContent = `${records.size} pages`;
+    status.textContent = '';
   }
 
   try {
@@ -915,7 +917,7 @@ async function openPdf() {
     fileName = pdfFilename(streamInfo.originalUrl);
     const metadata = await engine.load(bytes, {url: streamInfo.originalUrl});
     title.textContent = metadata.Title || fileName;
-    status.textContent = `${metadata.pageCount} pages`;
+    status.textContent = '';
     pageCountLabel.textContent = String(metadata.pageCount);
     pageNumberInput.max = String(metadata.pageCount);
     const firstPageSize = await engine.getPageSize(1);
