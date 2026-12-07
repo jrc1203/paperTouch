@@ -414,22 +414,48 @@ function dimensionsForView(dimensions) {
   return {width: width * BASE_SCALE * zoom, height: height * BASE_SCALE * zoom};
 }
 
-function setZoom(value) {
-  zoom = Math.max(0.25, Math.min(5, Number(value) / 100));
+function setZoom(value, minimum = 25) {
+  const page = currentPage;
+  zoom = Math.max(minimum / 100, Math.min(5, Number(value) / 100));
   zoomInput.value = String(Math.round(zoom * 100));
   fitWidthEnabled = false;
   refreshPageRenders();
+  if (records.size) goToPage(page);
 }
 
 async function fitPage(widthOnly) {
-  if (!engine) return;
-  const dimensions = await engine.getPageSize(currentPage, 1, rotation);
-  const inset = 48;
-  const widthZoom = (list.clientWidth - inset) / (dimensions.width * BASE_SCALE);
-  const heightZoom = (list.clientHeight - 76) / (dimensions.height * BASE_SCALE);
-  setZoom(Math.floor(Math.min(widthZoom, widthOnly ? Infinity : heightZoom) * 100));
+  if (!records.size) return;
+  const spread = list.classList.contains('two-page');
+  const first = spread ? currentPage - (currentPage - 1) % 2 : currentPage;
+  const pages = [first];
+  if (spread && first < records.size) pages.push(first + 1);
+  const sizes = await Promise.all(pages.map(page => engine.getPageSize(page, 1, rotation)));
+  const style = getComputedStyle(list);
+  const horizontalInset = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  const gutter = spread ? parseFloat(style.columnGap) : 0;
+  const width = sizes.reduce((sum, size) => sum + size.width, 0) *
+      (spread && sizes.length === 1 ? 2 : 1);
+  const widthZoom = (list.clientWidth - horizontalInset - gutter) / (width * BASE_SCALE);
+  const height = Math.max(...sizes.map(size => size.height));
+  const heightZoom = (list.clientHeight - 76) / (height * BASE_SCALE);
+  setZoom(Math.floor(Math.min(widthZoom, widthOnly ? Infinity : heightZoom) * 100), 5);
   fitWidthEnabled = widthOnly;
 }
+
+let wheelZoom = 0;
+let wheelFrame = 0;
+document.addEventListener('wheel', event => {
+  if (!event.ctrlKey && !event.metaKey) return;
+  event.preventDefault();
+  if (!records.size) return;
+  wheelZoom += event.deltaMode === 0 ? event.deltaY : event.deltaY * 16;
+  if (wheelFrame) return;
+  wheelFrame = requestAnimationFrame(() => {
+    setZoom(zoom * 100 * Math.exp(-wheelZoom * 0.002));
+    wheelZoom = 0;
+    wheelFrame = 0;
+  });
+}, {passive: false});
 
 function rotateBy(amount) {
   rotation = (rotation + amount + 360) % 360;
@@ -458,7 +484,20 @@ document.querySelector('#two-page').addEventListener('click', event => {
   const enabled = event.currentTarget.getAttribute('aria-pressed') !== 'true';
   event.currentTarget.setAttribute('aria-pressed', String(enabled));
   list.classList.toggle('two-page', enabled);
+  const selectedPage = currentPage;
+  const layout = document.createDocumentFragment();
+  let row;
+  for (const [page, {pageNumber}] of records) {
+    if (enabled && pageNumber % 2 === 1) {
+      row = document.createElement('div');
+      row.className = 'page-spread';
+      layout.append(row);
+    }
+    (enabled ? row : layout).append(page);
+  }
+  list.replaceChildren(layout);
   refreshPageRenders();
+  goToPage(selectedPage);
 });
 document.querySelector('#presentation').addEventListener('click', enterPresentation);
 document.querySelector('#print').addEventListener('click', printDocument);
@@ -466,7 +505,18 @@ document.querySelector('#download').addEventListener('click', downloadDocument);
 
 async function downloadDocument() {
   if (!originalBytes) return;
+  const objectUrl = URL.createObjectURL(new Blob([originalBytes], {type: 'application/pdf'}));
   try {
+    const safeName = fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'document.pdf';
+    const options = {filename: safeName, conflictAction: 'uniquify'};
+    try {
+      await chrome.downloads.download({url: objectUrl, ...options});
+      status.textContent = 'Download started';
+      return;
+    } catch (error) {
+      // Some browser contexts cannot hand an object URL to the download manager.
+      if (originalBytes.byteLength > 32 * 1024 * 1024) throw error;
+    }
     const bytes = new Uint8Array(originalBytes);
     const encoded = [];
     const chunkSize = 48 * 1024; // A multiple of 3 keeps base64 chunks joinable.
@@ -478,13 +528,14 @@ async function downloadDocument() {
       }
       encoded.push(btoa(binary));
     }
-    const safeName = fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'document.pdf';
     const url = 'data:application/pdf;base64,' + encoded.join('');
-    await chrome.downloads.download({url, filename: safeName, conflictAction: 'uniquify'});
+    await chrome.downloads.download({url, ...options});
     status.textContent = 'Download started';
   } catch (error) {
     status.textContent = 'Download failed';
     console.error('PDF download failed', error);
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
   }
 }
 
@@ -512,14 +563,14 @@ async function printDocument() {
         const printPage = {page, canvas};
         printCanvases.push(printPage);
         jobs.push((async () => {
-          const rendered = await engine.renderPage(pageNumber, canvas, {scale, rotation});
+          const rendered = await engine.renderPage(pageNumber, canvas, {scale, rotation, intent: 'print'});
           printPage.task = rendered.task;
           await rendered.task.promise;
-          page.style.width = `${rendered.width}px`;
-          page.style.height = `${rendered.height}px`;
         })());
       }
-      await Promise.all(jobs);
+      const results = await Promise.allSettled(jobs);
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure) throw failure.reason;
       status.textContent = `Preparing print… ${end}/${records.size}`;
     }
     window.addEventListener('afterprint', () => {
@@ -625,7 +676,7 @@ async function openPdf() {
     engine = new PdfJsEngine();
     originalBytes = bytes;
     fileName = pdfFilename(streamInfo.originalUrl);
-    const metadata = await engine.load(bytes);
+    const metadata = await engine.load(bytes, {url: streamInfo.originalUrl});
     title.textContent = metadata.Title || fileName;
     status.textContent = `${metadata.pageCount} pages`;
     pageCountLabel.textContent = String(metadata.pageCount);

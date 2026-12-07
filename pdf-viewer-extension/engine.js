@@ -10,8 +10,11 @@ export class PdfJsEngine {
     this.textCache = new Map();
   }
 
-  async load(data) {
-    const loadingTask = pdfjs.getDocument({data: new Uint8Array(data)});
+  async load(data, {url} = {}) {
+    this.sourceUrl = url;
+    // PDF.js transfers its input to a worker. Keep the original for Download.
+    const loadingTask = pdfjs.getDocument({data: new Uint8Array(data.slice(0)),
+      docBaseUrl: url});
     this.document = await loadingTask.promise;
     return this.getMetadata();
   }
@@ -26,7 +29,7 @@ export class PdfJsEngine {
     return {width: viewport.width, height: viewport.height};
   }
 
-  async renderPage(pageNumber, canvas, {scale = 1, rotation = 0, signal} = {}) {
+  async renderPage(pageNumber, canvas, {scale = 1, rotation = 0, signal, intent = 'display'} = {}) {
     const page = await this.document.getPage(pageNumber);
     signal?.throwIfAborted();
     const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
@@ -37,7 +40,7 @@ export class PdfJsEngine {
         Math.sqrt(8_000_000 / (viewport.width * viewport.height)));
     canvas.width = Math.ceil(viewport.width * ratio);
     canvas.height = Math.ceil(viewport.height * ratio);
-    const task = page.render({canvasContext: context, viewport,
+    const task = page.render({canvasContext: context, viewport, intent,
       transform: [ratio, 0, 0, ratio, 0, 0]});
     return {
       task,
@@ -60,11 +63,11 @@ export class PdfJsEngine {
 
   async resolveDestination(destination) {
     if (!destination) return null;
-    const resolved = typeof destination === 'string' ?
-        await this.document.getDestination(destination) : destination;
-    const target = resolved?.[0];
-    if (target == null) return null;
     try {
+      const resolved = typeof destination === 'string' ?
+          await this.document.getDestination(destination) : destination;
+      const target = resolved?.[0];
+      if (target == null) return null;
       const index = Number.isInteger(target) ? target : await this.document.getPageIndex(target);
       return index >= 0 && index < this.document.numPages ? index + 1 : null;
     } catch {
@@ -73,8 +76,21 @@ export class PdfJsEngine {
   }
 
   async resolveFragmentDestination(url) {
-    if (typeof url !== 'string' || !url.startsWith('#')) return null;
-    const fragment = url.slice(1);
+    if (!url) return null;
+    let fragment;
+    try {
+      if (url.startsWith('#')) {
+        fragment = url.slice(1);
+      } else {
+        const source = new URL(this.sourceUrl);
+        const target = new URL(url, source);
+        if (!target.hash) return null;
+        fragment = target.hash.slice(1);
+        source.hash = '';
+        target.hash = '';
+        if (source.href !== target.href) return null;
+      }
+    } catch { return null; }
     const parameters = new URLSearchParams(fragment);
     const page = Number(parameters.get('page'));
     if (Number.isInteger(page) && page > 0 && page <= this.document.numPages) return page;
@@ -98,6 +114,7 @@ export class PdfJsEngine {
               width: Math.abs(x2 - x1), height: Math.abs(y2 - y1)},
             url,
             pageNumber: await this.resolveDestination(item.dest) ||
+                await this.resolveFragmentDestination(item.unsafeUrl) ||
                 await this.resolveFragmentDestination(url),
           };
         }));
