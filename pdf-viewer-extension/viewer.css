@@ -60,7 +60,19 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 .presentation #pages { height: 100%; }
 .presentation .page { margin-bottom: 0; }
 .print-output { display: none; }
+#print-range {
+  max-width: min(380px, 90vw); padding: 18px; border-radius: 10px;
+  color: #f1f3f4; background: #303134; border: 1px solid #5f6368;
+}
+#print-range::backdrop { background: #0008; }
+#print-range h2 { margin: 0; font-size: 17px; }
+#print-range p { color: #d0d4d8; }
+.print-fields, .print-actions { display: flex; gap: 10px; align-items: center; }
+.print-fields input { width: 72px; }
+.print-actions { justify-content: flex-end; margin-top: 14px; }
+.print-actions button[value="preview"] { background: #435878; }
 @media print {
+  #print-range { display: none !important; }
   .print-ready .workspace { display: none; }
   .print-ready .print-output { display: block; }
   .print-output canvas {

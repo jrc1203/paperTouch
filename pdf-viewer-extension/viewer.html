@@ -60,6 +60,20 @@
       <button type="button" popovertarget="paper-settings">Paper settings</button>
       <button id="fallback" type="button" hidden>Open in Chrome Viewer</button>
     </section>
+    <dialog id="print-range" aria-labelledby="print-range-title">
+      <form method="dialog">
+        <h2 id="print-range-title">Print pages</h2>
+        <p>Choose the pages to prepare for Chrome’s print preview.</p>
+        <div class="print-fields">
+          <label>From <input id="print-first" type="number" min="1" required></label>
+          <label>To <input id="print-last" type="number" min="1" required></label>
+        </div>
+        <div class="print-actions">
+          <button type="submit" value="cancel" formnovalidate>Cancel</button>
+          <button type="submit" value="preview">Open preview</button>
+        </div>
+      </form>
+    </dialog>
     <section id="paper-settings" popover aria-label="Paper settings">
       <label for="paper-tint">Paper tint <output for="paper-tint">100%</output></label>
       <input id="paper-tint" type="range" min="0" max="100" value="100">

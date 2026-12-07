@@ -613,7 +613,32 @@ function setSpread(enabled) {
   if (records.size) goToPage(selectedPage);
 }
 document.querySelector('#presentation').addEventListener('click', enterPresentation);
-document.querySelector('#print').addEventListener('click', printDocument);
+const printButton = document.querySelector('#print');
+const printRange = document.querySelector('#print-range');
+const printFirst = document.querySelector('#print-first');
+const printLast = document.querySelector('#print-last');
+printButton.addEventListener('click', showPrintRange);
+printRange.addEventListener('submit', event => {
+  if (event.submitter?.value === 'cancel') return;
+  event.preventDefault();
+  if (printFirst.valueAsNumber > printLast.valueAsNumber) {
+    printLast.setCustomValidity('The last page must be at or after the first page.');
+    printLast.reportValidity();
+    return;
+  }
+  printRange.close();
+  printDocument(printFirst.valueAsNumber, printLast.valueAsNumber);
+});
+printRange.addEventListener('input', () => printLast.setCustomValidity(''));
+
+function showPrintRange() {
+  if (!records.size || printRunning || printRange.open) return;
+  printFirst.max = printLast.max = String(records.size);
+  printFirst.value = '1';
+  printLast.value = printLast.max;
+  printLast.setCustomValidity('');
+  printRange.showModal();
+}
 document.querySelector('#download').addEventListener('click', downloadDocument);
 
 async function downloadDocument() {
@@ -652,14 +677,15 @@ async function downloadDocument() {
   }
 }
 
-async function printDocument() {
+async function printDocument(first, last) {
   if (!records.size || printRunning) return;
   printRunning = true;
+  printButton.disabled = true;
   const printRotation = rotation;
   const output = document.createElement('div');
   output.className = 'print-output';
   document.body.append(output);
-  const pageCount = records.size;
+  const pageCount = last - first + 1;
 
   function cleanup() {
     window.removeEventListener('afterprint', cleanup);
@@ -670,7 +696,8 @@ async function printDocument() {
     output.remove();
     document.body.classList.remove('print-ready');
     printRunning = false;
-    status.textContent = `${pageCount} pages`;
+    printButton.disabled = false;
+    status.textContent = `${records.size} pages`;
   }
 
   try {
@@ -682,7 +709,7 @@ async function printDocument() {
       const jobs = [];
       const end = Math.min(start + batchSize, pageCount);
       for (let index = start; index < end; index++) {
-        const pageNumber = index + 1;
+        const pageNumber = first + index;
         const canvas = document.createElement('canvas');
         output.append(canvas);
         jobs.push((async () => {
@@ -737,7 +764,7 @@ document.addEventListener('keydown', event => {
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') {
     event.preventDefault();
-    printDocument();
+    showPrintRange();
     return;
   }
   if ((event.ctrlKey || event.metaKey) && event.key === '[') { event.preventDefault(); rotateBy(-90); return; }

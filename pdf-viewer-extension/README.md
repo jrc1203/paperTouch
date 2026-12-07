@@ -42,9 +42,10 @@ reading preferences and progress.
    resources and Chrome's browser-provided PDF stream. A web PDF's initial
    navigation still loads from its source, and clicking an external PDF
    link can navigate to the linked site.
-4. Try Download and **Open in Chrome Viewer**. Print preview can take time
-   on large PDFs. Some links inside a PDF's contents page may fail even
-   when the sidebar Outline works.
+4. Try Download and **Open in Chrome Viewer**. For printing a section, use
+   **Print** and enter its first and last PDF page numbers before opening
+   preview. The preview contains only the selected pages. Preparing an
+   entire large PDF can take time.
 
 See [architecture.md](architecture.md) for engine extension points and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for source and license details.
