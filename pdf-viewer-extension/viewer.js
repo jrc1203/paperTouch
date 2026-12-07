@@ -653,63 +653,57 @@ async function downloadDocument() {
 }
 
 async function printDocument() {
-  if (!engine || printRunning) return;
+  if (!records.size || printRunning) return;
   printRunning = true;
-  const printCanvases = [];
+  const printRotation = rotation;
+  const output = document.createElement('div');
+  output.className = 'print-output';
+  document.body.append(output);
+  const pageCount = records.size;
+
+  function cleanup() {
+    window.removeEventListener('afterprint', cleanup);
+    for (const canvas of output.querySelectorAll('canvas')) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    output.remove();
+    document.body.classList.remove('print-ready');
+    printRunning = false;
+    status.textContent = `${pageCount} pages`;
+  }
+
   try {
     status.textContent = 'Preparing print…';
-    const pageSizes = await Promise.all(Array.from({length: records.size},
-      (_, index) => engine.getPageSize(index + 1, 1, rotation)));
-    const totalArea = pageSizes.reduce((sum, size) => sum + size.width * size.height, 0);
-    const scale = Math.min(1.4, Math.sqrt(64_000_000 / totalArea));
+    // Allocate a fixed pixel budget per page instead of querying every page up front.
+    const pixelsPerPage = 64_000_000 / pageCount;
     const batchSize = 4;
-    for (let start = 0; start < records.size; start += batchSize) {
+    for (let start = 0; start < pageCount; start += batchSize) {
       const jobs = [];
-      const end = Math.min(start + batchSize, records.size);
+      const end = Math.min(start + batchSize, pageCount);
       for (let index = start; index < end; index++) {
         const pageNumber = index + 1;
-        const page = list.querySelector(`[data-page-number="${pageNumber}"]`);
-        observer.unobserve(page);
-        releasePage(page);
         const canvas = document.createElement('canvas');
-        page.replaceChildren(canvas);
-        const printPage = {page, canvas};
-        printCanvases.push(printPage);
+        output.append(canvas);
         jobs.push((async () => {
-          const rendered = await engine.renderPage(pageNumber, canvas, {scale, rotation, intent: 'print'});
-          printPage.task = rendered.task;
+          const {width, height} = await engine.getPageSize(pageNumber, 1, printRotation);
+          const scale = Math.min(1.4, Math.sqrt(pixelsPerPage / (width * height)));
+          const rendered = await engine.renderPage(pageNumber, canvas, {
+            scale, rotation: printRotation, intent: 'print',
+          });
           await rendered.task.promise;
         })());
       }
       const results = await Promise.allSettled(jobs);
       const failure = results.find(result => result.status === 'rejected');
       if (failure) throw failure.reason;
-      status.textContent = `Preparing print… ${end}/${records.size}`;
+      status.textContent = `Preparing print… ${end}/${pageCount}`;
     }
-    window.addEventListener('afterprint', () => {
-      for (const {page, canvas} of printCanvases) {
-        canvas.width = 0;
-        canvas.height = 0;
-        canvas.remove();
-        const record = records.get(page);
-        page.replaceChildren(record.label);
-        observer.observe(page);
-      }
-      printRunning = false;
-      status.textContent = `${records.size} pages`;
-    }, {once: true});
+    document.body.classList.add('print-ready');
+    window.addEventListener('afterprint', cleanup, {once: true});
     window.print();
   } catch (error) {
-    for (const {page, canvas, task} of printCanvases) {
-      task?.cancel();
-      canvas.width = 0;
-      canvas.height = 0;
-      canvas.remove();
-      const record = records.get(page);
-      page.replaceChildren(record.label);
-      observer.observe(page);
-    }
-    printRunning = false;
+    cleanup();
     status.textContent = 'Print preparation failed';
     console.error('PDF print preparation failed', error);
   }

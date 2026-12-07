@@ -59,7 +59,15 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 .presentation .workspace { height: 100dvh; }
 .presentation #pages { height: 100%; }
 .presentation .page { margin-bottom: 0; }
+.print-output { display: none; }
 @media print {
+  .print-ready .workspace { display: none; }
+  .print-ready .print-output { display: block; }
+  .print-output canvas {
+    display: block; width: 100%; height: auto; max-height: 94vh;
+    object-fit: contain; margin-inline: auto; break-after: page;
+  }
+  .print-output canvas:last-child { break-after: auto; }
   body { display: block; height: auto; overflow: visible; background: white; }
   .toolbar, #find-bar, #sidebar, #paper-settings, #viewer-options { display: none !important; }
   .workspace, #pages, #pages.two-page { display: block; height: auto; overflow: visible; padding: 0; }
