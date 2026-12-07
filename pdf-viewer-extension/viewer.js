@@ -344,16 +344,39 @@ function setSidebarTab(outline) {
   document.querySelector('#show-outline').setAttribute('aria-pressed', String(outline));
 }
 
-function addOutline(items, parent, depth = 0) {
+function addOutline(items, parent) {
   for (const item of items) {
+    const entry = document.createElement('div');
+    const row = document.createElement('div');
+    row.className = 'outline-row';
     const button = document.createElement('button');
+    button.type = 'button';
     button.className = 'outline-item';
-    button.style.paddingLeft = `${8 + depth * 14}px`;
     button.textContent = item.title || 'Section';
     button.disabled = !item.pageNumber;
     if (item.pageNumber) button.addEventListener('click', () => goToPage(item.pageNumber));
-    parent.append(button);
-    if (item.children?.length) addOutline(item.children, parent, depth + 1);
+    if (item.children?.length) {
+      const children = document.createElement('div');
+      children.className = 'outline-children';
+      children.hidden = true;
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'outline-toggle';
+      toggle.textContent = '›';
+      toggle.setAttribute('aria-label', 'Subsections of ' + button.textContent);
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.addEventListener('click', () => {
+        children.hidden = !children.hidden;
+        toggle.setAttribute('aria-expanded', String(!children.hidden));
+        if (!children.hidden && !children.hasChildNodes()) addOutline(item.children, children);
+      });
+      row.append(toggle);
+      entry.append(row, children);
+    } else {
+      entry.append(row);
+    }
+    row.append(button);
+    parent.append(entry);
   }
 }
 
