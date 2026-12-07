@@ -31,6 +31,7 @@
       <button id="presentation" type="button">Present</button>
       <button id="print" type="button">Print</button>
       <button id="download" type="button">Download</button>
+      <button type="button" popovertarget="paper-settings">Paper settings</button>
       <button id="show-find" type="button" aria-label="Find in document">Find</button>
       <span id="status" role="status">Waiting for a PDF…</span>
       <button id="fallback" type="button" hidden>Open in Chrome Viewer</button>
@@ -53,6 +54,12 @@
       </aside>
       <main id="pages" aria-label="PDF pages"></main>
     </div>
+    <section id="paper-settings" popover aria-label="Paper settings">
+      <label for="paper-tint">Paper tint <output for="paper-tint">100%</output></label>
+      <input id="paper-tint" type="range" min="0" max="100" value="100">
+      <label for="paper-grain">Paper grain <output for="paper-grain">16%</output></label>
+      <input id="paper-grain" type="range" min="0" max="45" value="16">
+    </section>
     <button id="reading-mode" type="button" aria-label="Reading mode: Normal">N</button>
   </body>
 </html>

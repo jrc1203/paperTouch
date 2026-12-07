@@ -52,3 +52,15 @@ rotation. The cache is limited to 8 million pixels and 48 entries. Scans and
 operations that cannot be mapped reliably use gentle dimming. Night Paper
 remains available in the mode cycle for pages that need a different treatment.
 The original canvas remains available for mode changes and printing.
+
+Stage 7 saves the page, zoom, fit choice, and spread layout under a hash of the
+original PDF URL with its fragment removed. Paper control values are global
+preferences and update CSS custom properties. Both use extension-local
+storage. Changing engines should leave reading preferences and controls
+independent of document parsing.
+
+To add EPUB support, register a separate document entry point and implement
+the DocumentEngine methods for EPUB. The engine should provide stable
+locations or map them to page numbers for navigation, search, and restore.
+Keep EPUB reflow and resource resolution inside that adapter. Gate PDF-specific
+features such as rotation and image operator analysis on engine capabilities.

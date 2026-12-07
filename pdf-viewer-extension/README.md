@@ -1,0 +1,50 @@
+# Chrome Style PDF Reader
+
+This unpacked Chrome extension opens PDFs in a local PDF.js viewer with
+Normal, Paper, Night Paper, and Smart Dark modes.
+
+## Install
+
+1. Use Chrome 151 or newer. Open `chrome://extensions`.
+2. Turn on **Developer mode** in the upper right.
+3. Click **Load unpacked** and choose the `pdf-viewer-extension` folder that
+   contains `manifest.json`.
+4. Open a local PDF or navigate to a web PDF served as `application/pdf`.
+   The original PDF URL remains in the address bar. Use **Open in Chrome
+   Viewer** to hand the current PDF back to the built-in viewer.
+5. After updating the folder, click **Reload** on the extension card and
+   reopen the PDF.
+
+No build command is required. Keep `vendor/pdfjs` and the notices with the
+extension folder when copying it to another computer. Chrome uses the
+`downloads` permission to save the original file and `storage` to remember
+reading preferences and progress.
+
+## Reading controls
+
+- Click the floating button or press **Alt+P** to cycle reading modes.
+- Open **Paper settings** in the viewer toolbar to adjust tint and grain.
+  Changes preview live and are saved when the slider change is committed.
+- The extension remembers the page, zoom or fit choice, and spread layout
+  for each PDF URL. Paper settings and reading mode apply across PDFs.
+- Smart Dark gently dims scans and some complex pages. When text overlaps
+  a preserved image region, that text can retain its original color.
+
+## Test in Chrome
+
+1. Open a PDF, jump to a later page, choose a fit option or enter a zoom
+   percentage, and reopen it. Repeat with a second PDF to check that the
+   two positions are saved separately.
+2. Enable Paper and move both sliders. Set each to zero briefly to check
+   that its effect disappears. Reload to check the saved values.
+3. Open DevTools for a local PDF, select **Network**, clear the log, then
+   reload. Scroll, search, and switch modes. The viewer uses packaged
+   resources and Chrome's browser-provided PDF stream. A web PDF's initial
+   navigation still loads from its source, and clicking an external PDF
+   link can navigate to the linked site.
+4. Try Download and **Open in Chrome Viewer**. Print preview can take time
+   on large PDFs. Some links inside a PDF's contents page may fail even
+   when the sidebar Outline works.
+
+See [architecture.md](architecture.md) for engine extension points and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for source and license details.

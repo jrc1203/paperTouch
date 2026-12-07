@@ -16,9 +16,7 @@
 
 ## Chromium WebUI and Lit
 
-Stages 1 through 4 copy no Chromium or Lit source files. The toolbar/page layout is
-a small plain HTML/CSS implementation informed by the Chromium checkout at
-revision d23a86d7, rather than copied Chromium code. Thus no Chromium or Lit
-file is shipped yet. If later work copies UI files or WebUI dependencies, add
-each shipped file, its exact upstream path/revision, and its own license here
-before packaging it.
+The package ships no Chromium, WebUI, or Lit source files. Its HTML and CSS
+layout used the Chromium checkout at revision d23a86d7 as a reference.
+The Chromium BSD license applies to that upstream checkout. The PDF.js files
+and adapted text layer rules above are the third-party code in this package.

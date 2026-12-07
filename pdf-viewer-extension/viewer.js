@@ -1,6 +1,7 @@
 import {PdfJsEngine} from './engine.js';
 import {initReadingModes, paperGrain} from './reading-modes.js';
 import {makeDarkCanvas} from './smart-dark.js';
+import {initPaperSettings, progressKey} from './reading-preferences.js';
 
 const list = document.querySelector('#pages');
 const status = document.querySelector('#status');
@@ -31,17 +32,41 @@ let zoom = 1;
 let rotation = 0;
 let originalBytes;
 let fileName = 'document.pdf';
-let fitWidthEnabled = false;
+let fitMode = null;
+let fileProgressKey;
+let progressTimer;
+let lastSavedProgress;
 let printRunning = false;
 const BASE_SCALE = 1.25;
 const smartCache = new Map();
 const SMART_CACHE_PIXELS = 8_000_000;
 
+if (chrome.storage) initPaperSettings(document.querySelector('#paper-settings'));
 initReadingModes(document.querySelector('#reading-mode'), mode => {
   if (mode === 'smart-dark') {
     for (const [page, active] of activeRenders) prepareSmartDark(page, active);
   }
 });
+
+function scheduleProgressSave() {
+  if (!fileProgressKey) return;
+  clearTimeout(progressTimer);
+  progressTimer = setTimeout(saveProgress, 300);
+}
+
+function saveProgress() {
+  clearTimeout(progressTimer);
+  if (!fileProgressKey) return;
+  const progress = {page: currentPage, zoom, fit: fitMode,
+    spread: list.classList.contains('two-page')};
+  const serialized = JSON.stringify(progress);
+  if (lastSavedProgress === serialized) return;
+  lastSavedProgress = serialized;
+  chrome.storage.local.set({[fileProgressKey]: progress}).catch(error => {
+    if (lastSavedProgress === serialized) lastSavedProgress = undefined;
+    console.warn('Could not save PDF progress', error);
+  });
+}
 
 fallbackButton.addEventListener('click', () => fallbackToChrome());
 
@@ -430,7 +455,10 @@ function updatePageNumber() {
       closest = Number(page.dataset.pageNumber);
     }
   }
-  currentPage = closest;
+  if (currentPage !== closest) {
+    currentPage = closest;
+    scheduleProgressSave();
+  }
   pageNumberInput.value = String(currentPage);
 }
 
@@ -439,6 +467,7 @@ function goToPage(pageNumber) {
   const page = list.querySelector(`[data-page-number="${bounded}"]`);
   if (!page) return;
   currentPage = bounded;
+  scheduleProgressSave();
   pageNumberInput.value = String(bounded);
   page.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
   renderPage(page);
@@ -467,11 +496,11 @@ function dimensionsForView(dimensions) {
   return {width: width * BASE_SCALE * zoom, height: height * BASE_SCALE * zoom};
 }
 
-function setZoom(value, minimum = 25) {
+function setZoom(value, minimum = 25, fit = null) {
   const page = currentPage;
   zoom = Math.max(minimum / 100, Math.min(5, Number(value) / 100));
   zoomInput.value = String(Math.round(zoom * 100));
-  fitWidthEnabled = false;
+  fitMode = fit;
   refreshPageRenders();
   if (records.size) goToPage(page);
 }
@@ -491,8 +520,8 @@ async function fitPage(widthOnly) {
   const widthZoom = (list.clientWidth - horizontalInset - gutter) / (width * BASE_SCALE);
   const height = Math.max(...sizes.map(size => size.height));
   const heightZoom = (list.clientHeight - 76) / (height * BASE_SCALE);
-  setZoom(Math.floor(Math.min(widthZoom, widthOnly ? Infinity : heightZoom) * 100), 5);
-  fitWidthEnabled = widthOnly;
+  setZoom(Math.floor(Math.min(widthZoom, widthOnly ? Infinity : heightZoom) * 100),
+      5, widthOnly ? 'width' : 'page');
 }
 
 let wheelZoom = 0;
@@ -533,9 +562,14 @@ document.querySelector('#fit-width').addEventListener('click', () => fitPage(tru
 document.querySelector('#fit-page').addEventListener('click', () => fitPage(false));
 document.querySelector('#rotate-left').addEventListener('click', () => rotateBy(-90));
 document.querySelector('#rotate-right').addEventListener('click', () => rotateBy(90));
-document.querySelector('#two-page').addEventListener('click', event => {
-  const enabled = event.currentTarget.getAttribute('aria-pressed') !== 'true';
-  event.currentTarget.setAttribute('aria-pressed', String(enabled));
+const twoPageButton = document.querySelector('#two-page');
+twoPageButton.addEventListener('click', () => {
+  setSpread(!list.classList.contains('two-page'));
+  if (fitMode) fitPage(fitMode === 'width').catch(console.warn);
+});
+
+function setSpread(enabled) {
+  twoPageButton.setAttribute('aria-pressed', String(enabled));
   list.classList.toggle('two-page', enabled);
   const selectedPage = currentPage;
   const layout = document.createDocumentFragment();
@@ -550,8 +584,8 @@ document.querySelector('#two-page').addEventListener('click', event => {
   }
   list.replaceChildren(layout);
   refreshPageRenders();
-  goToPage(selectedPage);
-});
+  if (records.size) goToPage(selectedPage);
+}
 document.querySelector('#presentation').addEventListener('click', enterPresentation);
 document.querySelector('#print').addEventListener('click', printDocument);
 document.querySelector('#download').addEventListener('click', downloadDocument);
@@ -690,7 +724,7 @@ document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key === ']') { event.preventDefault(); rotateBy(90); return; }
   if ((event.ctrlKey || event.metaKey) && event.key === '\\') {
     event.preventDefault();
-    if (fitWidthEnabled) setZoom(100);
+    if (fitMode === 'width') setZoom(100);
     else fitPage(true);
     return;
   }
@@ -735,7 +769,24 @@ async function openPdf() {
     pageCountLabel.textContent = String(metadata.pageCount);
     pageNumberInput.max = String(metadata.pageCount);
     const firstPageSize = await engine.getPageSize(1);
+    let saved;
+    try {
+      const key = await progressKey(streamInfo.originalUrl);
+      saved = (await chrome.storage.local.get(key))[key];
+      fileProgressKey = key;
+    } catch (error) {
+      console.warn('Could not load PDF progress', error);
+    }
+    if (Number.isFinite(saved?.zoom)) {
+      zoom = Math.max(.05, Math.min(5, saved.zoom));
+      zoomInput.value = String(Math.round(zoom * 100));
+    }
     createPagePlaceholders(metadata.pageCount, firstPageSize);
+    if (saved?.spread === true) setSpread(true);
+    if (Number.isInteger(saved?.page)) goToPage(saved.page);
+    if (saved?.fit === 'width' || saved?.fit === 'page') {
+      fitPage(saved.fit === 'width').catch(error => console.warn('Could not restore fit', error));
+    }
     createThumbnails(metadata.pageCount);
     engine.getOutline().then(outline => {
       addOutline(outline, outlinePanel);
@@ -753,7 +804,12 @@ function pdfFilename(url) {
   catch { return segment; }
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveProgress();
+});
+
 window.addEventListener('pagehide', () => {
+  saveProgress();
   clearTimeout(searchTimer);
   searchController?.abort();
   observer.disconnect();

@@ -50,7 +50,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 .presentation .page { margin-bottom: 0; }
 @media print {
   body { display: block; height: auto; overflow: visible; background: white; }
-  .toolbar, #find-bar, #sidebar { display: none !important; }
+  .toolbar, #find-bar, #sidebar, #paper-settings { display: none !important; }
   .workspace, #pages, #pages.two-page { display: block; height: auto; overflow: visible; padding: 0; }
   .page-spread { display: contents; }
   .page { width: auto !important; height: auto !important; margin: 0; box-shadow: none;
@@ -79,12 +79,21 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   mix-blend-mode: multiply;
 }
-:root[data-reading-mode="paper"] .page::before { background-color: #f4ecd8; }
+:root[data-reading-mode="paper"] .page::before {
+  background-color: #f4ecd8; opacity: var(--paper-tint, 1);
+}
 :root[data-reading-mode="paper"] .page::after {
   background-image: var(--paper-grain, none);
   background-size: 44% auto;
-  opacity: .16;
+  opacity: var(--paper-grain-opacity, .16);
 }
+#paper-settings {
+  inset: 64px 16px auto auto; margin: 0; width: 230px; padding: 14px;
+  color: #f1f3f4; background: #303134; border: 1px solid #5f6368;
+  border-radius: 8px; box-shadow: 0 6px 24px #0007;
+}
+#paper-settings label { display: flex; justify-content: space-between; }
+#paper-settings input { width: 100%; margin: 4px 0 10px; }
 :root[data-reading-mode="night-paper"] .page { background-color: #777060; }
 :root[data-reading-mode="night-paper"] .page canvas {
   filter: sepia(.43) brightness(.48);
