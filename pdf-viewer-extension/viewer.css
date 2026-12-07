@@ -82,9 +82,9 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 #find-bar button { color: #3c4043; }
 #find-bar button:hover { background: #dadce0; }
 #pages { flex: 1; min-width: 0; height: 100%; padding: 12px 14px 32px; overflow: auto; }
-#pages.two-page { column-gap: 10px; }
+#pages.two-page { --spread-gutter: 2px; column-gap: var(--spread-gutter); }
 .page-spread { display: flex; justify-content: safe center; align-items: flex-start;
-  gap: 10px; }
+  gap: var(--spread-gutter); }
 .page-spread .page { flex: none; margin-inline: 0; }
 #pages.fit-single {
   display: grid; place-items: safe center; padding-block: 10px; overflow: hidden;
@@ -164,6 +164,10 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 }
 #viewer-options { width: max-content; padding: 6px; }
 #viewer-options button { display: block; width: 100%; text-align: left; }
+#viewer-options button::before {
+  content: ""; display: inline-block; width: 20px; color: #a8c7fa;
+}
+#viewer-options button[aria-pressed="true"]::before { content: "✓" / ""; }
 #two-page[aria-pressed="true"], #book-mode[aria-pressed="true"] { background: #49566a; }
 #paper-settings label { display: flex; justify-content: space-between; }
 #paper-settings input { width: 100%; margin: 4px 0 10px; }
