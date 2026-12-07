@@ -23,7 +23,7 @@ reading preferences and progress.
 ## Reading controls
 
 - Click the floating button or press **Alt+P** to cycle reading modes.
-- Open **Paper settings** in the viewer toolbar to adjust tint and grain.
+- Open **More viewer options → Paper settings** to adjust tint and grain.
   Changes preview live and are saved when the slider change is committed.
 - The extension remembers the page, zoom or fit choice, and spread layout
   for each PDF URL. Paper settings and reading mode apply across PDFs.

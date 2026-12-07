@@ -211,6 +211,7 @@ function drawLinks(container, links) {
     anchor.style.cssText = `left:${link.rect.left}px;top:${link.rect.top}px;width:${link.rect.width}px;height:${link.rect.height}px`;
     if (Number.isInteger(link.pageNumber) && link.pageNumber > 0) {
       anchor.href = `#page=${link.pageNumber}`;
+      anchor.setAttribute('aria-label', `Go to page ${link.pageNumber}`);
       anchor.addEventListener('click', event => {
         event.preventDefault();
         goToPage(link.pageNumber);
@@ -220,6 +221,8 @@ function drawLinks(container, links) {
         const url = new URL(link.url);
         if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) continue;
         anchor.href = url.href;
+        anchor.setAttribute('aria-label', url.href);
+        anchor.title = url.href;
         anchor.target = '_blank';
         anchor.rel = 'noopener noreferrer';
       } catch { continue; }

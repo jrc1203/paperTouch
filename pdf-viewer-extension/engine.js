@@ -117,7 +117,10 @@ export class PdfJsEngine {
     return Promise.all(annotations
         .filter(item => item.annotationType === pdfjs.AnnotationType.LINK)
         .map(async item => {
-          const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(item.rect);
+          if (!item.rect || item.rect.length !== 4 || !item.rect.every(Number.isFinite)) return null;
+          const [left, bottom, right, top] = item.rect;
+          const [x1, y1] = viewport.convertToViewportPoint(left, bottom);
+          const [x2, y2] = viewport.convertToViewportPoint(right, top);
           const url = item.url || item.unsafeUrl || null;
           return {
             rect: {left: Math.min(x1, x2), top: Math.min(y1, y2),
@@ -127,7 +130,7 @@ export class PdfJsEngine {
                 await this.resolveFragmentDestination(item.unsafeUrl) ||
                 await this.resolveFragmentDestination(url),
           };
-        }));
+        })).then(links => links.filter(Boolean));
   }
 
   async renderTextLayer(pageNumber, container, {scale = 1.25, rotation = 0, signal} = {}) {

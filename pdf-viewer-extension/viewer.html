@@ -9,8 +9,8 @@
   </head>
   <body>
     <header class="toolbar">
-      <strong id="title" class="document-title">PDF Reader</strong>
       <button id="toggle-sidebar" class="icon-button" type="button" title="Show or hide sidebar" aria-label="Show or hide sidebar">☰</button>
+      <strong id="title" class="document-title">PDF Reader</strong>
       <div class="tool-group page-tools" aria-label="Page navigation">
         <input id="page-number" type="number" min="1" value="1" aria-label="Page number">
         <span>/ <span id="page-count">—</span></span>
@@ -27,14 +27,14 @@
         <button id="rotate-left" class="icon-button" type="button" title="Rotate counterclockwise" aria-label="Rotate counterclockwise">↶</button>
         <button id="rotate-right" class="icon-button" type="button" title="Rotate clockwise" aria-label="Rotate clockwise">↷</button>
       </div>
-      <button id="two-page" type="button" aria-pressed="false">Two page</button>
-      <button id="presentation" type="button">Present</button>
-      <button id="print" type="button">Print</button>
-      <button id="download" type="button">Download</button>
-      <button type="button" popovertarget="paper-settings">Paper settings</button>
       <button id="show-find" type="button" aria-label="Find in document">Find</button>
       <span id="status" role="status">Waiting for a PDF…</span>
-      <button id="fallback" type="button" hidden>Open in Chrome Viewer</button>
+      <div class="tool-group file-tools" aria-label="File actions">
+        <button id="download" type="button">Download</button>
+        <button id="print" type="button">Print</button>
+        <button type="button" class="icon-button more-tools" popovertarget="viewer-options"
+            aria-label="More viewer options" title="More viewer options">⋮</button>
+      </div>
     </header>
     <section id="find-bar" aria-label="Find in document" hidden>
       <input id="find-query" type="search" placeholder="Find in document" aria-label="Find in document">
@@ -54,6 +54,12 @@
       </aside>
       <main id="pages" aria-label="PDF pages"></main>
     </div>
+    <section id="viewer-options" popover aria-label="Viewer options">
+      <button id="two-page" type="button" aria-pressed="false">Two-page view</button>
+      <button id="presentation" type="button" popovertarget="viewer-options" popovertargetaction="hide">Present</button>
+      <button type="button" popovertarget="paper-settings">Paper settings</button>
+      <button id="fallback" type="button" hidden>Open in Chrome Viewer</button>
+    </section>
     <section id="paper-settings" popover aria-label="Paper settings">
       <label for="paper-tint">Paper tint <output for="paper-tint">100%</output></label>
       <input id="paper-tint" type="range" min="0" max="100" value="100">
