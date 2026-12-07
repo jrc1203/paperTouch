@@ -1,6 +1,7 @@
 import {PdfJsEngine} from './engine.js';
 import {initReadingModes, paperGrain, paperWear} from './reading-modes.js';
 import {makeDarkCanvas} from './smart-dark.js';
+import {createAnnotations} from './annotations.js';
 import {initPaperSettings, progressKey} from './reading-preferences.js';
 
 const list = document.querySelector('#pages');
@@ -44,6 +45,8 @@ const BASE_SCALE = 300 / 72;
 let pageTurn;
 const smartCache = new Map();
 const SMART_CACHE_PIXELS = 8_000_000;
+const annotations = createAnnotations(list, document.querySelector('#annotation-tools'),
+    document.querySelector('#annotation-note-dialog'), status);
 
 if (chrome.storage) initPaperSettings(document.querySelector('#paper-settings'));
 initReadingModes(document.querySelector('#reading-mode'), mode => {
@@ -108,7 +111,8 @@ function renderPage(pageElement) {
   highlights.setAttribute('aria-hidden', 'true');
   pageElement.prepend(canvas);
   pageElement.append(highlights, textContainer, linkContainer);
-  const active = {canvas, textContainer, linkContainer, highlights, wearLayer,
+  const annotationLayer = annotations.attach(pageElement, pageNumber, rotation);
+  const active = {canvas, textContainer, linkContainer, highlights, wearLayer, annotationLayer,
     controller: new AbortController()};
   activeRenders.set(pageElement, active);
   active.ready = paintPage(pageElement, pageNumber, active);
@@ -213,6 +217,7 @@ function releasePage(pageElement) {
   active.linkContainer.remove();
   active.highlights.remove();
   active.wearLayer.remove();
+  active.annotationLayer.remove();
   pageElement.style.removeProperty('--paper-grain');
   activeRenders.delete(pageElement);
 }
@@ -557,6 +562,7 @@ function setZoom(value, minimum = 5, fit = null, page = currentPage, anchor = nu
     fittedPage = undefined;
   }
   list.classList.toggle('fit-single', fit === 'page');
+  list.classList.toggle('fit-width', fit === 'width');
   refreshPageRenders();
   if (!records.size) return;
   goToPage(page, false);
@@ -598,10 +604,9 @@ async function fitPage(widthOnly, usePointer = false) {
     records.get(page).dimensions = sideways ? {width: height, height: width} : {width, height};
   }
   const style = getComputedStyle(list);
-  const horizontalInset = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-  const gutter = spread ? parseFloat(style.columnGap) : 0;
-  const width = sizes.reduce((sum, size) => sum + size.width, 0) *
-      (spread && sizes.length === 1 ? 2 : 1);
+  const horizontalInset = widthOnly ? 0 : parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  const gutter = pages.length === 2 ? parseFloat(style.columnGap) : 0;
+  const width = sizes.reduce((sum, size) => sum + size.width, 0);
   const widthZoom = (list.clientWidth - horizontalInset - gutter) / (width * BASE_SCALE);
   const height = Math.max(...sizes.map(size => size.height));
   const verticalInset = widthOnly ? 0 : 20;
@@ -677,7 +682,7 @@ function turnBookPage(direction, animate = true) {
   const next = first + direction * (spread ? 2 : 1);
   if (next < 1 || next > records.size) return;
   const page = goToPage(next);
-  if (!page || !animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!page || spread || !animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   pageTurn?.cancel();
   const surface = spread ? page.parentElement : page;
   pageTurn = surface.animate([
@@ -694,6 +699,8 @@ twoPageButton.addEventListener('click', () => {
 function setSpread(enabled) {
   (fittedPage?.closest('.page-spread') ?? fittedPage)?.classList.remove('fit-current');
   twoPageButton.setAttribute('aria-pressed', String(enabled));
+  bookButton.hidden = enabled;
+  if (enabled) pageTurn?.cancel();
   list.classList.toggle('two-page', enabled);
   const selectedPage = currentPage;
   const layout = document.createDocumentFragment();
@@ -878,7 +885,7 @@ document.addEventListener('keydown', event => {
     if (document.fullscreenElement) document.exitFullscreen();
     return;
   }
-  if (bookButton.getAttribute('aria-pressed') === 'true' &&
+  if (!bookButton.hidden && bookButton.getAttribute('aria-pressed') === 'true' &&
       !event.ctrlKey && !event.metaKey && !event.altKey &&
       (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
     event.preventDefault();
@@ -926,6 +933,7 @@ async function openPdf() {
       const key = await progressKey(streamInfo.originalUrl);
       saved = (await chrome.storage.local.get(key))[key];
       fileProgressKey = key;
+      await annotations.load(key);
     } catch (error) {
       console.warn('Could not load PDF progress', error);
     }

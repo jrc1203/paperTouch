@@ -42,6 +42,10 @@
         <button id="show-find" class="icon-button" type="button" title="Find in document" aria-label="Find in document">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
         </button>
+        <button class="icon-button" type="button" popovertarget="annotation-tools"
+            title="Annotations" aria-label="Annotations">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 5-1L20 8l-4-4L5 15zM13 7l4 4"/></svg>
+        </button>
       </div>
       <div class="tool-group file-tools" aria-label="File actions">
         <button id="download" class="icon-button" type="button" title="Download" aria-label="Download">
@@ -54,6 +58,23 @@
             aria-label="More viewer options" title="More viewer options">⋮</button>
       </div>
     </header>
+    <section id="annotation-tools" popover aria-label="Annotations">
+      <button id="annotation-highlight" type="button">Highlight selection</button>
+      <button type="button" data-tool="pen" aria-pressed="false">Draw with pen</button>
+      <button type="button" data-tool="note" aria-pressed="false">Place a note</button>
+      <button id="annotation-undo" type="button" disabled>Undo last mark</button>
+    </section>
+    <dialog id="annotation-note-dialog" aria-label="PDF note">
+      <form method="dialog">
+        <label for="annotation-note-text">Note</label>
+        <textarea id="annotation-note-text" rows="5" maxlength="4000"></textarea>
+        <div class="print-actions">
+          <button type="submit" value="delete">Delete</button>
+          <button type="submit" value="cancel">Cancel</button>
+          <button type="submit" value="save">Save note</button>
+        </div>
+      </form>
+    </dialog>
     <section id="viewer-options" popover aria-label="Viewer options">
       <button id="book-mode" type="button" aria-pressed="false">Book turns</button>
       <button id="two-page" type="button" aria-pressed="false">Two-page view</button>

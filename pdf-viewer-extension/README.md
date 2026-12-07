@@ -23,7 +23,10 @@ reading preferences and progress.
 ## Reading controls
 
 - Open **⋮ → Book turns** for animated Left and Right Arrow navigation.
-  With two-page view enabled, each turn advances one spread.
+  Book turns are available in single-page view.
+- Open the pencil icon to highlight selected text, draw with the pen, or
+  place a note. Click a note to edit or delete it. These marks are saved
+  locally per PDF and stay in SimpleView when you reopen the file.
 - **100%** uses a 300-pixels-per-inch viewing scale. An A4 page is about
   2480 × 3508 pixels at this scale. Use the fit buttons for a smaller view.
   Print preparation has its own resolution and memory limits.
