@@ -1,4 +1,7 @@
 import {PdfJsEngine} from './engine.js';
+import {initReadingModes, paperGrain} from './reading-modes.js';
+
+initReadingModes(document.querySelector('#reading-mode'));
 
 const list = document.querySelector('#pages');
 const status = document.querySelector('#status');
@@ -50,6 +53,7 @@ function renderPage(pageElement) {
   const existing = activeRenders.get(pageElement);
   if (existing) return existing.ready;
   const {pageNumber} = records.get(pageElement);
+  pageElement.style.setProperty('--paper-grain', paperGrain(pageNumber));
   const canvas = document.createElement('canvas');
   const textContainer = document.createElement('div');
   textContainer.className = 'textLayer';
@@ -123,6 +127,7 @@ function releasePage(pageElement) {
   active.textContainer.remove();
   active.linkContainer.remove();
   active.highlights.remove();
+  pageElement.style.removeProperty('--paper-grain');
   activeRenders.delete(pageElement);
 }
 

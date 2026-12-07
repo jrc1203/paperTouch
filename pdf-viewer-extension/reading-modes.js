@@ -1,0 +1,57 @@
+const MODES = [
+  {id: 'normal', label: 'Normal', letter: 'N'},
+  {id: 'paper', label: 'Paper', letter: 'P'},
+  {id: 'night-paper', label: 'Night Paper', letter: 'NP'},
+];
+const STORAGE_KEY = 'readingMode';
+
+export function initReadingModes(button) {
+  let index = 0;
+  let changed = false;
+  const storage = chrome.storage;
+
+  function apply(id) {
+    index = Math.max(0, MODES.findIndex(mode => mode.id === id));
+    const mode = MODES[index];
+    document.documentElement.dataset.readingMode = mode.id;
+    button.textContent = mode.letter;
+    button.title = 'Reading mode: ' + mode.label + '. Click to cycle (Alt+P).';
+    button.setAttribute('aria-label', button.title);
+  }
+
+  function cycle() {
+    changed = true;
+    apply(MODES[(index + 1) % MODES.length].id);
+    storage?.local.set({[STORAGE_KEY]: MODES[index].id})
+        .catch(error => console.warn('Could not save reading mode', error));
+  }
+
+  button.addEventListener('click', cycle);
+  document.addEventListener('keydown', event => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        event.key.toLowerCase() !== 'p') return;
+    event.preventDefault();
+    if (!event.repeat) cycle();
+  });
+  apply('normal');
+  storage?.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes[STORAGE_KEY]) return;
+    changed = true;
+    // Apply the latest stored value if another viewer also changed its mode.
+    storage.local.get(STORAGE_KEY).then(values => apply(values[STORAGE_KEY]))
+        .catch(error => console.warn('Could not sync reading mode', error));
+  });
+  storage?.local.get(STORAGE_KEY).then(values => {
+    if (!changed) apply(values[STORAGE_KEY]);
+  }).catch(error => console.warn('Could not load reading mode', error));
+}
+
+export function paperGrain(pageNumber) {
+  const seed = (pageNumber * 7919) % 65521;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">' +
+      '<filter id="grain" color-interpolation-filters="sRGB">' +
+      '<feTurbulence type="fractalNoise" baseFrequency=".68" numOctaves="3" seed="' +
+      seed + '" stitchTiles="stitch"/></filter>' +
+      '<rect width="256" height="256" filter="url(#grain)"/></svg>';
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+}

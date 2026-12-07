@@ -38,3 +38,9 @@ starts rendering at its destination. Leaving a page cancels its work and
 releases its canvas. Page, text, or link errors during reading stay in the
 extension. Native fallback is available for documents that fail to open and
 through the toolbar button.
+
+Stage 5 keeps reading modes in the viewer layer. The mode lives on the document
+root and is saved in `chrome.storage.local`. Paper uses an isolated multiply
+tint and a seeded SVG texture on each page. Lazy rendering creates and releases
+the texture with the canvas. Night Paper dims the canvas with a sepia filter.
+Print media rules omit both effects.
