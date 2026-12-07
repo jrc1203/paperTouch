@@ -101,6 +101,13 @@ function renderPage(pageElement) {
   wearLayer.setAttribute('aria-hidden', 'true');
   wearLayer.style.setProperty('--paper-marks-image', wear.marks);
   wearLayer.style.setProperty('--paper-nick-image', wear.nick);
+  for (const effect of ['burn', 'fold']) {
+    if (wear[effect] === 'none') continue;
+    const detail = document.createElement('span');
+    detail.className = `paper-detail paper-${effect}`;
+    detail.style.backgroundImage = wear[effect];
+    wearLayer.append(detail);
+  }
   pageElement.append(wearLayer);
   const canvas = document.createElement('canvas');
   const textContainer = document.createElement('div');
@@ -979,20 +986,66 @@ async function enterPresentation() {
 
 const laserButton = document.querySelector('#laser-toggle');
 const laserDot = document.querySelector('#laser-dot');
+const laserTrail = document.querySelector('#laser-trail');
+let laserStroke;
+const laserOn = () => list.classList.contains('laser-active');
+
+function endLaserStroke() {
+  if (!laserStroke) return;
+  const {line} = laserStroke;
+  laserStroke = undefined;
+  const fade = line.animate([{opacity: 1}, {opacity: 0}], {
+    delay: 5000, duration: 1500, fill: 'forwards',
+  });
+  fade.finished.then(() => line.remove()).catch(() => {});
+}
 
 function setLaser(enabled) {
   laserButton.setAttribute('aria-pressed', String(enabled));
   list.classList.toggle('laser-active', enabled);
   laserDot.hidden = true;
+  if (!enabled) {
+    endLaserStroke();
+    laserTrail.replaceChildren();
+  }
 }
 
-laserButton.addEventListener('click', () => setLaser(!list.classList.contains('laser-active')));
+laserButton.addEventListener('click', () => setLaser(!laserOn()));
+list.addEventListener('pointerdown', event => {
+  if (!laserOn() || event.button !== 0 || laserStroke) return;
+  event.preventDefault();
+  event.stopPropagation();
+  window.getSelection()?.removeAllRanges();
+  list.setPointerCapture(event.pointerId);
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  laserTrail.append(line);
+  const points = line.points;
+  const first = laserTrail.createSVGPoint();
+  first.x = event.clientX;
+  first.y = event.clientY;
+  points.appendItem(first);
+  laserStroke = {id: event.pointerId, line, points};
+}, true);
 list.addEventListener('pointermove', event => {
-  if (!list.classList.contains('laser-active') || !document.fullscreenElement) return;
+  if (!laserOn()) return;
   laserDot.style.left = `${event.clientX}px`;
   laserDot.style.top = `${event.clientY}px`;
   laserDot.hidden = false;
+  if (laserStroke?.id === event.pointerId) {
+    const point = laserTrail.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    laserStroke.points.appendItem(point);
+  }
 });
+list.addEventListener('lostpointercapture', event => {
+  if (laserStroke?.id === event.pointerId) endLaserStroke();
+});
+list.addEventListener('click', event => {
+  if (!laserOn()) return;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 list.addEventListener('pointerleave', () => { laserDot.hidden = true; });
 
 let lastPresentationScroll = 0;
@@ -1012,7 +1065,6 @@ toolbar.addEventListener('focusin', () => {
 document.addEventListener('fullscreenchange', () => {
   const presenting = document.fullscreenElement === document.body &&
       document.body.classList.contains('presentation');
-  laserButton.hidden = !presenting;
   lastPresentationScroll = list.scrollTop;
   document.body.classList.remove('presentation-toolbar-hidden');
   if (!presenting) {
@@ -1048,6 +1100,7 @@ document.addEventListener('keydown', event => {
   }
   if (event.key === 'Escape') {
     if (!findBar.hidden) { setFindOpen(false, true); return; }
+    if (laserOn()) { setLaser(false); return; }
     if (document.fullscreenElement) document.exitFullscreen();
     return;
   }

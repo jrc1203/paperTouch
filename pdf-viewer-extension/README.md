@@ -26,21 +26,24 @@ reading preferences and progress.
   Book turns are available in single-page view.
 - Open the pencil icon and select Highlighter before dragging over text.
   Draw with the pen, place a note, or select Delete and click a mark.
-  Marks are saved locally per PDF. Click **Save PDF** in the reminder to
+  Turn on **⋮ → Restore annotation drafts** if you want unsaved edits to
+  return after reopening a PDF. This is off by default and uses extension
+  storage. Click **Save PDF** in the reminder to
   download a separate annotated copy. Notes export as PDF text annotations.
 - **100%** uses a 300-pixels-per-inch viewing scale. An A4 page is about
   2480 × 3508 pixels at this scale. The fit button cycles through manual
   zoom, Fit Width, and Fit Page.
   Print preparation has its own resolution and memory limits.
 - In **Present**, scroll down to hide the floating toolbar. Scroll up or
-  move the pointer to the top edge to bring it back. The laser button
-  beside the pencil toggles a red pointer over the document.
+  move the pointer to the top edge to bring it back. The laser works in
+  both views. Drag to draw a temporary trail that fades after about six seconds.
 - Click **Find** to open or close its compact panel below the toolbar.
 
 - Click the floating button or press **Alt+P** to cycle reading modes.
 - Open **More viewer options → Paper settings** to adjust tint, grain, age
-  marks, and edge nicks. Wear varies by page and stays in place when you
-  scroll or reopen the book. **Reset to defaults** restores all four values.
+  marks, edge nicks, scorched edges, and folded corners. Wear varies by
+  page and stays in place when you scroll or reopen the book.
+  **Reset to defaults** restores all six values.
   Changes preview live and are saved when the slider change is committed.
 - The extension remembers the page, zoom or fit choice, and spread layout
   for each PDF URL. Paper settings and reading mode apply across PDFs.

@@ -16,7 +16,9 @@ export function createAnnotations(list, panel, dialog, status) {
   const noteText = dialog.querySelector('textarea');
   const undo = panel.querySelector('#annotation-undo');
   const savePrompt = document.querySelector('#annotation-save');
+  const recovery = document.querySelector('#annotation-recovery');
   let needsExport = false;
+  let rememberDrafts = false;
 
   function warnBeforeLeaving(event) {
     event.preventDefault();
@@ -30,11 +32,24 @@ export function createAnnotations(list, panel, dialog, status) {
   }
 
   function persist() {
-    if (key) chrome.storage.local.set({[key]: {marks, needsExport}}).catch(error => {
+    if (key && rememberDrafts) chrome.storage.local.set({[key]: {marks, needsExport}}).catch(error => {
       status.textContent = 'Could not save annotations';
       console.warn(error);
     });
   }
+
+  recovery.addEventListener('change', () => {
+    rememberDrafts = recovery.checked;
+    chrome.storage.local.set({recoverAnnotationDrafts: rememberDrafts}).catch(console.warn);
+    if (rememberDrafts && needsExport) persist();
+    if (!rememberDrafts && key) chrome.storage.local.remove(key).catch(console.warn);
+  });
+  chrome.storage?.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.recoverAnnotationDrafts) {
+      rememberDrafts = changes.recoverAnnotationDrafts.newValue === true;
+      recovery.checked = rememberDrafts;
+    }
+  });
 
   function draw(layer, mark) {
     const angle = Number(layer.dataset.rotation);
@@ -193,16 +208,19 @@ export function createAnnotations(list, panel, dialog, status) {
       if (JSON.stringify(exportedMarks) !== JSON.stringify(marks)) return;
       setExportPending(false);
       savePrompt.hidden = true;
-      persist();
+      if (key && rememberDrafts) chrome.storage.local.remove(key).catch(console.warn);
     },
     async load(progressKey) {
       key = 'annotations:' + progressKey;
-      const stored = (await chrome.storage.local.get(key))[key];
+      const values = await chrome.storage.local.get([key, 'recoverAnnotationDrafts']);
+      rememberDrafts = recovery.checked = values.recoverAnnotationDrafts === true;
+      if (!rememberDrafts) return;
+      const stored = values[key];
       if (Array.isArray(stored)) {
         marks = stored;
         setExportPending(marks.length > 0);
         savePrompt.hidden = !needsExport;
-      } else if (Array.isArray(stored?.marks)) {
+      } else if (stored?.needsExport && Array.isArray(stored.marks)) {
         marks = stored.marks;
         setExportPending(stored.needsExport === true);
         savePrompt.hidden = !needsExport;

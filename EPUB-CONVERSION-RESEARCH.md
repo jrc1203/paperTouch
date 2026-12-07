@@ -60,3 +60,20 @@ Keep all book processing local. Before supporting EPUB input, bound ZIP
 expansion and reject archive path traversal. Strip scripts and event handlers
 and block remote resource loading in the conversion preview. Preserve the
 original file and avoid overwriting it.
+
+## Word, JPEG, text editing, and signatures
+
+| Request | PDFCraft source | Reuse in SimpleView |
+| --- | --- | --- |
+| PDF to Word | [Export crate](https://github.com/storytold/pdfcraft/blob/main/crates/export/src/lib.rs) builds DOCX from extracted content and infers layout. | A candidate for a bundled Rust-to-WASM worker. Test tables, formulas, fonts, and reading order. |
+| Word to PDF | [Create crate](https://github.com/storytold/pdfcraft/blob/main/crates/create/README.md) delegates conversion to a local LibreOffice process. | The existing path requires a desktop companion and does not run in the browser build. |
+| PDF to JPG | [Image exporter](https://github.com/storytold/pdfcraft/blob/main/crates/engine/src/export.rs) renders pages and encodes JPEG. | Candidate for a WASM wrapper. Check which rendering and encoding dependencies build for the browser. |
+| JPG to PDF | [Create crate](https://github.com/storytold/pdfcraft/blob/main/crates/create/README.md) embeds JPEGs into new PDF pages. | Candidate for a WASM wrapper. Preserve EXIF orientation and test page sizing and DPI. |
+| Edit existing text | [Edit crate](https://github.com/storytold/pdfcraft/blob/main/crates/edit/src/lib.rs) exposes block and line replacement. | A candidate with limitations. PDFCraft reports weaker coverage for existing text, especially CJK and right-to-left text. Test embedded fonts and reflow separately. |
+| Signatures | [Sign crate](https://github.com/storytold/pdfcraft/blob/main/crates/sign/README.md) provides visible appearances and certificate signing. | Visible marks and cryptographic signing are separate features. The crate refuses RSA private-key signing in browser builds. |
+
+The [web entry point](https://github.com/storytold/pdfcraft/blob/main/apps/pdfcraft-web/Cargo.toml)
+builds the egui app with Trunk and WebAssembly. Reusing the engine logic would
+require compiling and bundling selected Rust crates and adding a JavaScript
+bridge. Start with JPG → PDF and PDF → JPG as the smallest integration test.
+Pin the revision and audit the selected dependencies before bundling them.

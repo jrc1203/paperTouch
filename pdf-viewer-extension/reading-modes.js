@@ -93,5 +93,20 @@ export function paperWear(pageNumber) {
         content + '</svg>';
     return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
   }
-  return {marks: image(marks.join('')), nick: image(nick)};
+  const right = roll() < .5;
+  const bottom = roll() < .5;
+  const cornerX = right ? 100 : 0;
+  const cornerY = bottom ? 100 : 0;
+  const burn = roll() < .34
+    ? `<ellipse cx="${cornerX}" cy="${cornerY}" rx="${6 + roll() * 7}" ry="${4 + roll() * 6}"
+         fill="url(#scorch)"/><defs><radialGradient id="scorch">
+         <stop stop-color="#391b0e" stop-opacity=".88"/><stop offset=".45" stop-color="#91390d" stop-opacity=".5"/>
+         <stop offset="1" stop-color="#d99a49" stop-opacity="0"/></radialGradient></defs>`
+    : '';
+  const fold = roll() < .32
+    ? `<path d="M${cornerX} ${cornerY} l${right ? -6 : 6} 0
+        l${right ? 6 : -6} ${bottom ? -5 : 5} Z"
+        fill="#8d6d48" fill-opacity=".34" stroke="#8d6d48" stroke-opacity=".65" stroke-width=".18"/>`
+    : '';
+  return {marks: image(marks.join('')), nick: image(nick), burn: image(burn), fold: image(fold)};
 }
