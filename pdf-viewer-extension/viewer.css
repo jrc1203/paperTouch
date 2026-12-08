@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT | Author: JoyRC */
 :root { color-scheme: light; font: 14px Arial, sans-serif; }
 * { box-sizing: border-box; }
 body { margin: 0; height: 100dvh; display: flex; flex-direction: column;

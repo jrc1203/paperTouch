@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SimpleView",
-  "version": "0.1.28",
+  "version": "0.1.29",
+  "author": "Joydeep Roy Chowdhury",
   "description": "A locally rendered PDF viewer with lazy page rendering.",
   "minimum_chrome_version": "151",
   "icons": {
@@ -11,6 +12,9 @@
     "128": "icons/simpleview-128.png"
   },
   "permissions": ["downloads", "storage"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+  },
   "mime_types_handler": {
     "application/pdf": {
       "handler_url": "viewer.html",

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Author: JoyRC
 import {PdfJsEngine} from './engine.js';
 import {initReadingModes, paperGrain, paperWear} from './reading-modes.js';
 import {makeDarkCanvas} from './smart-dark.js';
@@ -259,6 +261,7 @@ function drawLinks(container, links) {
         anchor.title = url.href;
         anchor.target = '_blank';
         anchor.rel = 'noopener noreferrer';
+        anchor.referrerPolicy = 'no-referrer';
       } catch { continue; }
     } else continue;
     container.append(anchor);
@@ -1260,6 +1263,37 @@ list.addEventListener('scroll', () => {
   requestAnimationFrame(updatePageNumber);
 });
 
+const MAX_PDF_BYTES = 256 * 1024 * 1024;
+const MAX_VIEWER_PAGES = 10_000;
+class PdfLimitError extends Error {}
+
+async function readPdfStream(response, limit = MAX_PDF_BYTES) {
+  const reader = response.body.getReader();
+  let length = 0;
+  const chunks = [];
+  try {
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > limit) {
+        await reader.cancel().catch(() => {});
+        throw new PdfLimitError('PDF exceeds the 256 MiB viewer limit. Use Open in Chrome Viewer.');
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return bytes.buffer;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function openPdf() {
   try {
     if (!chrome.mimeHandler) {
@@ -1272,7 +1306,7 @@ async function openPdf() {
     document.querySelector('#native-viewer-divider').hidden = false;
     const response = await fetch(streamInfo.streamUrl);
     // Read the one-time stream completely before parsing or falling back.
-    const bytes = await response.arrayBuffer();
+    const bytes = await readPdfStream(response);
     if (!response.ok) throw new Error(`PDF stream returned ${response.status}`);
     if (bytes.byteLength < 5) throw new Error('PDF stream is empty or incomplete');
 
@@ -1280,6 +1314,12 @@ async function openPdf() {
     originalBytes = bytes;
     fileName = pdfFilename(streamInfo.originalUrl);
     const metadata = await engine.load(bytes, {url: streamInfo.originalUrl});
+    if (metadata.pageCount > MAX_VIEWER_PAGES) {
+      await engine.destroy();
+      engine = null;
+      originalBytes = undefined;
+      throw new PdfLimitError('PDF exceeds the 10,000-page viewer limit. Use Open in Chrome Viewer.');
+    }
     documentInfo = metadata;
     const disposition = Object.entries(streamInfo.responseHeaders ?? {})
         .find(([key]) => key.toLowerCase() === 'content-disposition')?.[1];
@@ -1320,7 +1360,7 @@ async function openPdf() {
     }).catch(error => console.warn('Could not load PDF outline', error));
   } catch (error) {
     showFailure(`This PDF could not be opened: ${error.message}`);
-    if (fallbackAvailable) await fallbackToChrome();
+    if (fallbackAvailable && !(error instanceof PdfLimitError)) await fallbackToChrome();
   }
 }
 

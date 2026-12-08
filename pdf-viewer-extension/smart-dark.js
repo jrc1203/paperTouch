@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Author: JoyRC
 const UNIT_BOX = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const SCAN_COVERAGE = 0.82;
 

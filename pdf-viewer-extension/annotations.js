@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Author: JoyRC
 const SVG = 'http://www.w3.org/2000/svg';
 const PALETTES = {
   highlight: [['Pink', '#ffa1c6'], ['Cream', '#fff1a8'], ['Mint', '#a2e3be'],

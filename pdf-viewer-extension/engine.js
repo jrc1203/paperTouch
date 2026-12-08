@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Author: JoyRC
 // Keeps PDF.js objects behind the small engine interface used by the UI.
 import * as pdfjs from './vendor/pdfjs/pdf.mjs';
 import {imageRegions} from './smart-dark.js';
@@ -19,7 +21,8 @@ export class PdfJsEngine {
     this.sourceUrl = url;
     // PDF.js transfers its input to a worker. Keep the original for Download.
     this.loadingTask = pdfjs.getDocument({data: new Uint8Array(data.slice(0)),
-      docBaseUrl: url});
+      docBaseUrl: url, enableXfa: false, maxImageSize: 40_000_000,
+      canvasMaxAreaInBytes: 96 * 1024 * 1024});
     this.document = await this.loadingTask.promise;
     return this.getMetadata();
   }

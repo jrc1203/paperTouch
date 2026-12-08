@@ -1,5 +1,9 @@
 # PDF Reading Modes
 
+**SimpleView** is the current extension by **Joydeep Roy Chowdhury (JoyRC)**.
+Start with its [README](pdf-viewer-extension/README.md). This root README
+describes the earlier overlay prototype.
+
 A small Manifest V3 Chrome extension that adds Normal, Paper, and Dark modes to Chrome's built-in PDF viewer. It does not replace the PDF viewer or handle PDF files itself.
 
 ## Install in Chrome

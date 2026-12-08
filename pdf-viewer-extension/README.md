@@ -1,5 +1,13 @@
 # SimpleView
 
+Created by **Joydeep Roy Chowdhury (JoyRC)**.
+[GitHub](https://github.com/jrc1203) · [LinkedIn](https://www.linkedin.com/in/joyrc123)
+· [Email](mailto:jrc123official@gmail.com)
+
+First-party code is licensed under MIT. Bundled PDF.js retains its Apache-2.0
+license and notices. See the [privacy policy](../PRIVACY.md),
+[security review](../SECURITY.md), and [publishing guide](../PUBLISHING.md).
+
 This unpacked Chrome extension opens PDFs in a local PDF.js viewer with
 Normal, Paper, Night Paper, and Smart Dark modes.
 

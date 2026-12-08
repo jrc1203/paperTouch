@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Author: JoyRC
 const MODES = [
   {id: 'normal', label: 'Normal', letter: 'N'},
   {id: 'paper', label: 'Paper', letter: 'P'},

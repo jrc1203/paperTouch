@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Author: JoyRC
 export async function progressKey(originalUrl) {
   const url = new URL(originalUrl);
   url.hash = '';
