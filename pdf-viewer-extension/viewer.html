@@ -9,6 +9,7 @@
   </head>
   <body>
     <header class="toolbar">
+      <div id="pdf-loading" role="progressbar" aria-label="Loading PDF"><span></span></div>
       <div class="toolbar-start">
         <button id="toggle-sidebar" class="icon-button" type="button" title="Show or hide sidebar" aria-label="Show or hide sidebar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h10"/></svg>
@@ -58,6 +59,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3M7 17H6a2 2 0 0 1-2-2v-4a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v4a2 2 0 0 1-2 2h-1"/><rect x="7" y="14" width="10" height="7" rx="2"/><path d="M16 11h1"/></svg>
         </button>
         <button id="reading-mode" class="icon-button" type="button" aria-label="Reading mode: Normal">N</button>
+        <button id="paper-settings-toggle" class="icon-button" type="button" popovertarget="paper-settings"
+            title="Paper settings" aria-label="Paper settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+        </button>
         <button type="button" class="icon-button more-tools" popovertarget="viewer-options"
             aria-label="More viewer options" title="More viewer options">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="18" r="1"/></svg>
@@ -83,6 +88,12 @@
       <button id="annotation-export" class="icon-button" type="button" title="Save annotated PDF" aria-label="Save annotated PDF">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>
       </button>
+      <fieldset id="annotation-style" hidden>
+        <legend>Tool settings</legend>
+        <label for="annotation-size">Size</label>
+        <input id="annotation-size" type="range" min="1" max="5" value="2" step="1">
+        <div id="annotation-colors" role="group" aria-label="Color"></div>
+      </fieldset>
     </section></template>
     <dialog id="annotation-note-dialog" aria-label="PDF note">
       <form method="dialog">
@@ -98,10 +109,11 @@
     <section id="viewer-options" popover aria-label="Viewer options">
       <button id="book-mode" type="button" aria-pressed="false">Book turns</button>
       <button id="two-page" type="button" aria-pressed="false">Two-page view</button>
-      <button id="presentation" type="button" popovertarget="viewer-options" popovertargetaction="hide">Present</button>
-      <button type="button" popovertarget="paper-settings">Paper settings</button>
       <label class="menu-setting"><input id="annotation-recovery" type="checkbox"> Restore annotation drafts</label>
+      <hr>
+      <button id="presentation" type="button" popovertarget="viewer-options" popovertargetaction="hide">Present</button>
       <button id="show-document-properties" type="button">Document Properties</button>
+      <hr id="native-viewer-divider" hidden>
       <button id="fallback" type="button" hidden>Open in Chrome Viewer</button>
     </section>
     <dialog id="document-properties" aria-labelledby="document-properties-title">
@@ -130,13 +142,15 @@
     <dialog id="print-range" aria-labelledby="print-range-title">
       <form method="dialog">
         <h2 id="print-range-title">Print pages</h2>
-        <p>Choose the pages to prepare for Chrome’s print preview.</p>
+        <p>Prepare fewer pages for a faster preview. To keep every page available in Chrome’s preview, choose All pages.</p>
+        <p>To add pages outside a prepared range, close Chrome’s preview and open Print again. Your range will still be here.</p>
         <div class="print-fields">
           <label>From <input id="print-first" type="number" min="1" required></label>
           <label>To <input id="print-last" type="number" min="1" required></label>
         </div>
         <div class="print-actions">
           <button type="submit" value="cancel" formnovalidate>Cancel</button>
+          <button type="button" id="print-all">All pages</button>
           <button type="submit" value="preview">Open preview</button>
         </div>
       </form>

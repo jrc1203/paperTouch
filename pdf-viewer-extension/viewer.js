@@ -36,6 +36,7 @@ let manualZoom = zoom;
 let rotation = 0;
 let originalBytes;
 let fileName = 'document.pdf';
+let downloadName = fileName;
 let fitMode = null;
 let documentInfo;
 let fitRequest = 0;
@@ -82,6 +83,7 @@ function saveProgress() {
 fallbackButton.addEventListener('click', () => fallbackToChrome());
 
 function showFailure(message) {
+  document.querySelector('#pdf-loading').hidden = true;
   status.textContent = message;
   fallbackButton.hidden = !fallbackAvailable;
 }
@@ -161,6 +163,7 @@ async function paintPage(pageElement, pageNumber, active) {
       if (!signal.aborted) drawLinks(active.linkContainer, links);
     }).catch(error => reportLayerError(signal, 'links', error));
     await painted;
+    if (!signal.aborted) document.querySelector('#pdf-loading').hidden = true;
     if (!signal.aborted) {
       active.painted = {options, rendered};
       if (document.documentElement.dataset.readingMode === 'smart-dark') {
@@ -458,7 +461,10 @@ document.querySelector('#show-document-properties').addEventListener('click', as
   if (!documentInfo || propertiesDialog.open) return;
   document.querySelector('#viewer-options').hidePopover();
   const info = documentInfo;
-  const pageSize = await engine.getPageSize(currentPage, 1, rotation).catch(() => null);
+  const [pageSize, signatures] = await Promise.all([
+    engine.getPageSize(currentPage, 1, rotation).catch(() => null),
+    engine.getSignatureSummary().catch(() => null),
+  ]);
   const size = originalBytes.byteLength;
   const formattedSize = size >= 1e6 ? `${(size / 1e6).toFixed(1)} MB` : `${(size / 1e3).toFixed(1)} KB`;
   const dimensions = pageSize ? `${(pageSize.width / 72).toFixed(2)} × ${(pageSize.height / 72).toFixed(2)} in` +
@@ -470,7 +476,17 @@ document.querySelector('#show-document-properties').addEventListener('click', as
       ['Application', info.Creator]],
     [['PDF producer', info.Producer], ['PDF version', info.PDFFormatVersion],
       ['Page count', info.pageCount], ['Page size', dimensions],
-      ['Fast web view', typeof info.IsLinearized === 'boolean' ? (info.IsLinearized ? 'Yes' : 'No') : null]],
+      ['Fast web view', yesNo(info.IsLinearized)], ['Interactive forms', yesNo(info.IsAcroFormPresent)],
+      ['XFA forms', yesNo(info.IsXFAPresent)], ['PDF/A claim', info.claimedPdfA ?
+        info.claimedPdfA + ' (declared, not validated)' : 'None declared']],
+    [['Digital signatures', signatures === null ? 'Unavailable' : signatures.length || 'None detected'],
+      ['Integrity', 'Signature authenticity and tampering are not verified. Metadata dates are editable.']],
+    ...(signatures ?? []).map((signature, index) => [
+      [`Signature ${index + 1}`, signature.signerName || signature.fieldName],
+      ['Signing date', signature.signed?.toLocaleString()], ['Signature format', signature.subFilter],
+      ['Signed range', signature.coversWholeDocument ? 'Covers this file' : 'Does not cover this entire file'],
+      ['Later PDF revisions', String(signature.modificationsAfterSignature ?? 'Unknown')],
+    ]),
   ];
   const details = propertiesDialog.querySelector('dl');
   details.replaceChildren();
@@ -488,6 +504,10 @@ document.querySelector('#show-document-properties').addEventListener('click', as
   if (!propertiesDialog.open) propertiesDialog.showModal();
 });
 
+function yesNo(value) {
+  return typeof value === 'boolean' ? (value ? 'Yes' : 'No') : null;
+}
+
 function placeFind() {
   if (findBar.hidden) return;
   const anchor = findButton.getBoundingClientRect();
@@ -498,7 +518,7 @@ function placeFind() {
 }
 
 function setFindOpen(open, returnFocus = false) {
-  if (open) document.body.classList.remove('presentation-toolbar-hidden');
+  if (open) setPresentationToolbarHidden(false);
   findBar.hidden = !open;
   findButton.setAttribute('aria-expanded', String(open));
   if (open) {
@@ -704,7 +724,8 @@ async function fitPage(widthOnly, usePointer = false, auto = false) {
   const width = sizes.reduce((sum, size) => sum + size.width, 0);
   const widthZoom = (list.clientWidth - 4 - gutter) / (width * BASE_SCALE);
   const height = Math.max(...sizes.map(size => size.height));
-  const toolbarInset = document.body.classList.contains('presentation') ? toolbar.offsetHeight + 14 : 0;
+  const toolbarInset = document.body.classList.contains('presentation') &&
+      !document.body.classList.contains('presentation-toolbar-hidden') ? toolbar.offsetHeight + 14 : 0;
   const heightZoom = (list.clientHeight - toolbarInset - 8) / (height * BASE_SCALE);
   if (auto) widthOnly = widthZoom <= heightZoom;
   setZoom(Math.min(widthZoom, widthOnly ? Infinity : heightZoom) * 100,
@@ -770,14 +791,43 @@ function turnBookPage(direction, animate = true) {
   const first = spread ? currentPage - (currentPage - 1) % 2 : currentPage;
   const next = first + direction * (spread ? 2 : 1);
   if (next < 1 || next > records.size) return;
-  const page = goToPage(next);
-  if (!page || spread || !animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const previous = list.querySelector(`[data-page-number="${currentPage}"]`);
+  const source = Array.from(previous?.querySelectorAll('canvas') ?? []).find(canvas =>
+    canvas.width && canvas.height && getComputedStyle(canvas).display !== 'none');
+  if (spread || !animate || !source || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    goToPage(next);
+    return;
+  }
   pageTurn?.cancel();
-  const surface = spread ? page.parentElement : page;
-  pageTurn = surface.animate([
-    {transform: `perspective(900px) translateX(${direction * 22}px) rotateY(${direction * -9}deg)`, opacity: .65},
-    {transform: 'none', opacity: 1},
-  ], {duration: 270, easing: 'ease-out'});
+  const bounds = previous.getBoundingClientRect();
+  const viewport = list.getBoundingClientRect();
+  const leaf = document.createElement('canvas');
+  leaf.className = 'book-turn-leaf';
+  leaf.width = Math.min(source.width, 1400);
+  leaf.height = Math.max(1, Math.round(source.height * leaf.width / Math.max(1, source.width)));
+  leaf.getContext('2d').drawImage(source, 0, 0, leaf.width, leaf.height);
+  const clipTop = Math.max(bounds.top, viewport.top);
+  const clipLeft = Math.max(bounds.left, viewport.left);
+  const clipRight = Math.min(bounds.right, viewport.right);
+  const clipBottom = Math.min(bounds.bottom, viewport.bottom);
+  Object.assign(leaf.style, {left: `${bounds.left}px`, top: `${bounds.top}px`,
+    width: `${bounds.width}px`, height: `${bounds.height}px`,
+    transformOrigin: direction > 0 ? 'left center' : 'right center'});
+  const mask = document.createElement('div');
+  mask.className = 'book-turn-mask';
+  mask.style.clipPath = `inset(${clipTop}px ${Math.max(0, innerWidth - clipRight)}px ${Math.max(0, innerHeight - clipBottom)}px ${clipLeft}px)`;
+  mask.append(leaf);
+  document.body.append(mask);
+  goToPage(next);
+  const fold = direction > 0 ? 'polygon(0 0, 86% 5%, 100% 100%, 0 100%)' :
+    'polygon(14% 5%, 100% 0, 100% 100%, 0 100%)';
+  pageTurn = leaf.animate([
+    {transform: 'perspective(1500px)', clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)'},
+    {transform: `perspective(1500px) rotateY(${-direction * 18}deg) skewY(${direction * 1.5}deg)`,
+      clipPath: fold, filter: 'brightness(.9)', offset: .22},
+    {transform: `perspective(1500px) rotateY(${-direction * 90}deg)`, filter: 'brightness(.65)', opacity: 0},
+  ], {duration: 530, easing: 'ease-in-out'});
+  pageTurn.finished.catch(() => {}).then(() => mask.remove());
 }
 
 twoPageButton.addEventListener('click', () => {
@@ -811,6 +861,7 @@ const printButton = document.querySelector('#print');
 const printRange = document.querySelector('#print-range');
 const printFirst = document.querySelector('#print-first');
 const printLast = document.querySelector('#print-last');
+let lastPrintRange;
 printButton.addEventListener('click', showPrintRange);
 printRange.addEventListener('submit', event => {
   if (event.submitter?.value === 'cancel') return;
@@ -821,19 +872,25 @@ printRange.addEventListener('submit', event => {
     return;
   }
   printRange.close();
-  printDocument(printFirst.valueAsNumber, printLast.valueAsNumber);
+  lastPrintRange = [printFirst.valueAsNumber, printLast.valueAsNumber];
+  printDocument(...lastPrintRange);
+});
+document.querySelector('#print-all').addEventListener('click', () => {
+  printRange.close();
+  lastPrintRange = [1, records.size];
+  printDocument(...lastPrintRange);
 });
 printRange.addEventListener('input', () => printLast.setCustomValidity(''));
 
 function showPrintRange() {
   if (!records.size || printRunning || printRange.open) return;
   printFirst.max = printLast.max = String(records.size);
-  printFirst.value = '1';
-  printLast.value = printLast.max;
+  printFirst.value = String(lastPrintRange?.[0] ?? 1);
+  printLast.value = String(lastPrintRange?.[1] ?? records.size);
   printLast.setCustomValidity('');
   printRange.showModal();
 }
-document.querySelector('#download').addEventListener('click', () => downloadDocument());
+document.querySelector('#download').addEventListener('click', () => downloadDocument(originalBytes, downloadName, true));
 const saveAnnotated = document.querySelector('#save-annotated-pdf');
 const annotationSave = document.querySelector('#annotation-save');
 document.querySelector('#dismiss-annotation-save').addEventListener('click', () => {
@@ -848,7 +905,7 @@ saveAnnotated.addEventListener('click', async () => {
   const marks = annotations.getMarks();
   try {
     const bytes = marks.length ? await engine.saveAnnotations(marks) : originalBytes;
-    const name = fileName.replace(/\.pdf$/i, '') + ' (annotated).pdf';
+    const name = downloadName.replace(/\.pdf$/i, '') + ' (annotated).pdf';
     if (await downloadDocument(bytes, name, true)) annotations.acknowledgeExport(marks);
   } catch (error) {
     status.textContent = 'Could not save annotations to PDF';
@@ -891,7 +948,7 @@ async function downloadDocument(data = originalBytes, name = fileName, saveAs = 
         status.textContent = 'Download did not complete';
         return false;
       }
-      if (saveAs) status.textContent = 'Annotated PDF saved';
+      if (saveAs) status.textContent = 'PDF saved';
       return true;
     } catch (error) {
       // Some browser contexts cannot hand an object URL to the download manager.
@@ -1059,17 +1116,33 @@ list.addEventListener('click', event => {
 list.addEventListener('pointerleave', () => { laserDot.hidden = true; });
 
 let lastPresentationScroll = 0;
+let refittingPresentation = 0;
+
+function setPresentationToolbarHidden(hidden) {
+  const classes = document.body.classList;
+  if (!classes.contains('presentation') || classes.contains('presentation-toolbar-hidden') === hidden) return;
+  classes.toggle('presentation-toolbar-hidden', hidden);
+  if (!fitMode || !records.size) return;
+  const refit = ++refittingPresentation;
+  fitPage(fitMode === 'width').catch(console.warn).finally(() => {
+    requestAnimationFrame(() => {
+      if (refit === refittingPresentation) refittingPresentation = 0;
+      lastPresentationScroll = list.scrollTop;
+    });
+  });
+}
+
 function updatePresentationToolbar(delta) {
   if (!document.body.classList.contains('presentation') || Math.abs(delta) < 2) return;
   const popupOpen = !findBar.hidden || document.querySelector(':popover-open, dialog[open]');
-  document.body.classList.toggle('presentation-toolbar-hidden', delta > 0 && !popupOpen);
+  setPresentationToolbarHidden(delta > 0 && !popupOpen);
 }
 
 document.addEventListener('pointermove', event => {
-  if (event.clientY < 12) document.body.classList.remove('presentation-toolbar-hidden');
+  if (event.clientY < 12) setPresentationToolbarHidden(false);
 });
 toolbar.addEventListener('focusin', () => {
-  document.body.classList.remove('presentation-toolbar-hidden');
+  setPresentationToolbarHidden(false);
 });
 
 document.addEventListener('fullscreenchange', () => {
@@ -1081,6 +1154,7 @@ document.addEventListener('fullscreenchange', () => {
     document.body.classList.remove('presentation');
     setLaser(false);
   }
+  if (fitMode && records.size) fitPage(fitMode === 'width').catch(console.warn);
   placeFind();
 });
 
@@ -1133,7 +1207,7 @@ document.addEventListener('keydown', event => {
 });
 list.addEventListener('scroll', () => {
   const top = list.scrollTop;
-  updatePresentationToolbar(top - lastPresentationScroll);
+  if (!refittingPresentation) updatePresentationToolbar(top - lastPresentationScroll);
   lastPresentationScroll = top;
   requestAnimationFrame(updatePageNumber);
 });
@@ -1147,6 +1221,7 @@ async function openPdf() {
     const streamInfo = await chrome.mimeHandler.getStreamInfo();
     fallbackAvailable = true;
     fallbackButton.hidden = false;
+    document.querySelector('#native-viewer-divider').hidden = false;
     const response = await fetch(streamInfo.streamUrl);
     // Read the one-time stream completely before parsing or falling back.
     const bytes = await response.arrayBuffer();
@@ -1158,6 +1233,10 @@ async function openPdf() {
     fileName = pdfFilename(streamInfo.originalUrl);
     const metadata = await engine.load(bytes, {url: streamInfo.originalUrl});
     documentInfo = metadata;
+    const disposition = Object.entries(streamInfo.responseHeaders ?? {})
+        .find(([key]) => key.toLowerCase() === 'content-disposition')?.[1];
+    downloadName = suggestedFilename(streamInfo.originalUrl, fileName, metadata.Title,
+        response.headers.get('content-disposition') || disposition);
     title.textContent = metadata.Title || fileName;
     status.textContent = '';
     pageCountLabel.textContent = String(metadata.pageCount);
@@ -1200,6 +1279,23 @@ function pdfFilename(url) {
   const segment = new URL(url).pathname.split('/').pop() || 'PDF';
   try { return decodeURIComponent(segment); }
   catch { return segment; }
+}
+
+function suggestedFilename(url, basename, title, disposition = '') {
+  let name;
+  if (url.startsWith('file:')) {
+    name = basename;
+  } else {
+    const encoded = /filename\*\s*=\s*UTF-8'[^']*'([^;]+)/i.exec(disposition)?.[1];
+    if (encoded) {
+      try { name = decodeURIComponent(encoded.trim()); } catch {}
+    }
+    name ||= /filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(disposition)?.slice(1).find(Boolean)?.trim();
+    const opaque = basename.length > 75 && !/\s/.test(basename);
+    name ||= !opaque && /\.pdf$/i.test(basename) ? basename : title || (!opaque ? basename : 'document');
+  }
+  const stem = Array.from(name.replace(/\.pdf$/i, '').trim()).slice(0, 110).join('');
+  return (stem || 'document') + '.pdf';
 }
 
 document.addEventListener('visibilitychange', () => {

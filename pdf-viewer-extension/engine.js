@@ -2,6 +2,10 @@
 import * as pdfjs from './vendor/pdfjs/pdf.mjs';
 import {imageRegions} from './smart-dark.js';
 
+function markColor(hex, fallback) {
+  return /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1).match(/../g).map(n => parseInt(n, 16)) : fallback;
+}
+
 pdfjs.GlobalWorkerOptions.workerSrc =
     chrome.runtime.getURL('vendor/pdfjs/pdf.worker.mjs');
 
@@ -46,13 +50,14 @@ export class PdfJsEngine {
         const data = {pageIndex: mark.page - 1, rect, rotation: 0, opacity: 1};
         if (mark.kind === 'highlight') {
           const [left, bottom, right, top] = rect;
-          Object.assign(data, {annotationType: HIGHLIGHT, color: [255, 212, 66], opacity: .38,
+          Object.assign(data, {annotationType: HIGHLIGHT, color: markColor(mark.color, [255, 212, 66]), opacity: .38,
             quadPoints: [left, top, right, top, left, bottom, right, bottom],
             outlines: [[left, top, right, top, right, bottom, left, bottom]]});
         } else if (mark.kind === 'pen') {
           const lines = points.flatMap(([x, y]) => [NaN, NaN, NaN, NaN, x, y]);
-          Object.assign(data, {annotationType: INK, color: [226, 69, 66], thickness: 1.5,
-            rect: [rect[0] - 2, rect[1] - 2, rect[2] + 2, rect[3] + 2],
+          const thickness = Math.max(.5, Math.min(8, Number(mark.width) || 2)) * .75;
+          Object.assign(data, {annotationType: INK, color: markColor(mark.color, [226, 69, 66]), thickness,
+            rect: [rect[0] - thickness, rect[1] - thickness, rect[2] + thickness, rect[3] + thickness],
             paths: {points: [points.flat()], lines: [lines]}});
         } else if (mark.kind === 'note') {
           const [x, y] = points[0];
@@ -246,7 +251,18 @@ export class PdfJsEngine {
     const {CreationDate, ModDate} = result.info;
     return {...result.info, pageCount: this.document.numPages,
       created: pdfjs.PDFDateString.toDateObject(CreationDate),
-      modified: pdfjs.PDFDateString.toDateObject(ModDate)};
+      modified: pdfjs.PDFDateString.toDateObject(ModDate),
+      claimedPdfA: result.metadata?.get('pdfaid:part')
+        ? `PDF/A-${result.metadata.get('pdfaid:part')}${result.metadata.get('pdfaid:conformance') || ''}`
+        : null};
+  }
+
+  async getSignatureSummary() {
+    const signatures = await this.document.getSignatures();
+    return (signatures ?? []).map(signature => ({
+      ...signature,
+      signed: pdfjs.PDFDateString.toDateObject(signature.signingTime),
+    }));
   }
 
   async destroy() {

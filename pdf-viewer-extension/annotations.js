@@ -1,4 +1,12 @@
 const SVG = 'http://www.w3.org/2000/svg';
+const PALETTES = {
+  highlight: [['Yellow', '#ffd442'], ['Green', '#76df98'], ['Blue', '#83b2ff'],
+    ['Pink', '#ffa1c6'], ['Orange', '#ffae63'], ['Purple', '#c4a3ff']],
+  pen: [['Red', '#e24542'], ['Blue', '#3266d6'], ['Green', '#21834b'],
+    ['Black', '#202124'], ['Purple', '#8646bd'], ['Orange', '#f08a24']],
+};
+const PEN_WIDTHS = [1, 2, 3, 5, 8];
+const HIGHLIGHT_HEIGHTS = [.55, .8, 1, 1.25, 1.55];
 
 // Store coordinates in the page's unrotated view, in fractions of the page.
 function rotatePoint([x, y], angle) {
@@ -17,6 +25,10 @@ export function createAnnotations(list, panel, dialog, status) {
   const undo = panel.querySelector('#annotation-undo');
   const savePrompt = document.querySelector('#annotation-save');
   const recovery = document.querySelector('#annotation-recovery');
+  const stylePanel = panel.querySelector('#annotation-style');
+  const sizeInput = panel.querySelector('#annotation-size');
+  const colors = panel.querySelector('#annotation-colors');
+  const brush = {highlight: {color: '#ffd442', size: 3}, pen: {color: '#e24542', size: 2}};
   let needsExport = false;
   let rememberDrafts = false;
 
@@ -72,6 +84,8 @@ export function createAnnotations(list, panel, dialog, status) {
       shape.append(comment);
     } else {
       shape.setAttribute('points', points.map(([x, y]) => [x * 100, y * 100].join(',')).join(' '));
+      if (mark.color) shape.style[mark.kind === 'pen' ? 'stroke' : 'fill'] = mark.color;
+      if (mark.kind === 'pen' && mark.width) shape.style.strokeWidth = mark.width;
     }
     shape.addEventListener('click', event => {
       if (mode !== 'delete') return;
@@ -161,9 +175,12 @@ export function createAnnotations(list, panel, dialog, status) {
         const top = Math.max(rect.top, bounds.top);
         const bottom = Math.min(rect.bottom, bounds.bottom);
         if (right <= left || bottom <= top) continue;
-        const points = [[left, top], [right, top], [right, bottom], [left, bottom]]
+        const middle = (top + bottom) / 2;
+        const half = (bottom - top) / 2 * HIGHLIGHT_HEIGHTS[brush.highlight.size - 1];
+        const points = [[left, middle - half], [right, middle - half],
+          [right, middle + half], [left, middle + half]]
           .map(([x, y]) => point(bounds, x, y, angle));
-        groups.push({kind: 'highlight', page, points});
+        groups.push({kind: 'highlight', page, points, color: brush.highlight.color});
       }
     }
     if (!groups.length) return;
@@ -180,7 +197,30 @@ export function createAnnotations(list, panel, dialog, status) {
     for (const button of panel.querySelectorAll('[data-tool]')) {
       button.setAttribute('aria-pressed', String(button.dataset.tool === mode));
     }
+    stylePanel.hidden = !brush[mode];
+    if (!brush[mode]) return;
+    const tool = mode;
+    sizeInput.value = brush[tool].size;
+    sizeInput.setAttribute('aria-label', tool === 'pen' ? 'Pen size' : 'Highlight width');
+    colors.replaceChildren();
+    for (const [label, color] of PALETTES[tool]) {
+      const swatch = document.createElement('button');
+      swatch.type = 'button';
+      swatch.className = 'annotation-swatch';
+      swatch.title = label;
+      swatch.setAttribute('aria-label', label);
+      swatch.setAttribute('aria-pressed', String(color === brush[tool].color));
+      swatch.style.setProperty('--swatch', color);
+      swatch.addEventListener('click', () => {
+        brush[tool].color = color;
+        for (const option of colors.children) option.setAttribute('aria-pressed', String(option === swatch));
+      });
+      colors.append(swatch);
+    }
   }
+  sizeInput.addEventListener('input', () => {
+    if (brush[mode]) brush[mode].size = sizeInput.valueAsNumber;
+  });
 
   list.addEventListener('pointerup', () => {
     if (mode === 'highlight' && !window.getSelection()?.isCollapsed) highlight();
@@ -245,6 +285,8 @@ export function createAnnotations(list, panel, dialog, status) {
           showNote(mark);
           return;
         }
+        mark.color = brush.pen.color;
+        mark.width = PEN_WIDTHS[brush.pen.size - 1];
         layer.setPointerCapture(event.pointerId);
         const preview = draw(layer, mark);
         const controller = new AbortController();
