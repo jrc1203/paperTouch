@@ -97,12 +97,14 @@
       <button id="annotation-export" class="icon-button" type="button" title="Save annotated PDF" aria-label="Save annotated PDF">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>
       </button>
-      <fieldset id="annotation-style" hidden>
-        <legend>Tool settings</legend>
-        <label for="annotation-size">Size</label>
-        <input id="annotation-size" type="range" min="1" max="5" value="2" step="1">
-        <div id="annotation-colors" role="group" aria-label="Color"></div>
-      </fieldset>
+      <div id="annotation-style" hidden>
+        <button id="annotation-size-toggle" class="icon-button" type="button" title="Thickness"
+            aria-label="Thickness" aria-controls="annotation-sizes" aria-expanded="false"><span aria-hidden="true"></span></button>
+        <button id="annotation-color-toggle" class="icon-button" type="button" title="Color"
+            aria-label="Color" aria-controls="annotation-colors" aria-expanded="false"><span aria-hidden="true"></span></button>
+        <div id="annotation-sizes" class="annotation-picker" role="group" aria-label="Thickness presets" hidden></div>
+        <div id="annotation-colors" class="annotation-picker" role="group" aria-label="Color choices" hidden></div>
+      </div>
     </section></template>
     <dialog id="annotation-note-dialog" aria-label="PDF note">
       <form method="dialog">

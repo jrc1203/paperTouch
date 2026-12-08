@@ -1,9 +1,15 @@
 {
   "manifest_version": 3,
   "name": "SimpleView",
-  "version": "0.1.27",
+  "version": "0.1.28",
   "description": "A locally rendered PDF viewer with lazy page rendering.",
   "minimum_chrome_version": "151",
+  "icons": {
+    "16": "icons/simpleview-16.png",
+    "32": "icons/simpleview-32.png",
+    "48": "icons/simpleview-48.png",
+    "128": "icons/simpleview-128.png"
+  },
   "permissions": ["downloads", "storage"],
   "mime_types_handler": {
     "application/pdf": {

@@ -1,9 +1,16 @@
 const SVG = 'http://www.w3.org/2000/svg';
 const PALETTES = {
-  highlight: [['Yellow', '#ffd442'], ['Green', '#76df98'], ['Blue', '#83b2ff'],
-    ['Pink', '#ffa1c6'], ['Orange', '#ffae63'], ['Purple', '#c4a3ff']],
-  pen: [['Red', '#e24542'], ['Blue', '#3266d6'], ['Green', '#21834b'],
-    ['Black', '#202124'], ['Purple', '#8646bd'], ['Orange', '#f08a24']],
+  highlight: [['Pink', '#ffa1c6'], ['Cream', '#fff1a8'], ['Mint', '#a2e3be'],
+    ['Sky', '#a9c4ff'], ['Peach', '#ffc395'], ['Lilac', '#dcc3ff'],
+    ['Coral', '#ff857f'], ['Yellow', '#ffd442'], ['Lime', '#cdf480'],
+    ['Green', '#76df98'], ['Blue', '#83b2ff'], ['Purple', '#c4a3ff']],
+  pen: [['Black', '#202124'], ['Charcoal', '#565d66'], ['Gray', '#989fa8'],
+    ['Silver', '#d4d8df'], ['White', '#ffffff'], ['Rose', '#f19791'],
+    ['Yellow', '#ffda57'], ['Mint', '#7bd5a0'], ['Periwinkle', '#9baafb'],
+    ['Cream', '#eed3b3'], ['Red', '#e24542'], ['Orange', '#f08a24'],
+    ['Green', '#21834b'], ['Blue', '#3266d6'], ['Purple', '#8646bd'],
+    ['Burgundy', '#8c2632'], ['Brown', '#815945'], ['Teal', '#007f8a'],
+    ['Navy', '#233c81'], ['Magenta', '#ad327c']],
 };
 const PEN_WIDTHS = [1, 2, 3, 5, 8];
 const HIGHLIGHT_HEIGHTS = [.55, .8, 1, 1.25, 1.55];
@@ -29,7 +36,9 @@ export function createAnnotations(list, panel, dialog, status) {
   const savePrompt = document.querySelector('#annotation-save');
   const recovery = document.querySelector('#annotation-recovery');
   const stylePanel = panel.querySelector('#annotation-style');
-  const sizeInput = panel.querySelector('#annotation-size');
+  const sizeToggle = panel.querySelector('#annotation-size-toggle');
+  const colorToggle = panel.querySelector('#annotation-color-toggle');
+  const sizes = panel.querySelector('#annotation-sizes');
   const colors = panel.querySelector('#annotation-colors');
   const brush = {highlight: {color: '#ffd442', size: 3}, pen: {color: '#e24542', size: 2}};
   let needsExport = false;
@@ -221,10 +230,33 @@ export function createAnnotations(list, panel, dialog, status) {
       button.setAttribute('aria-pressed', String(button.dataset.tool === mode));
     }
     stylePanel.hidden = !brush[mode];
+    showPicker(null);
     if (!brush[mode]) return;
     const tool = mode;
-    sizeInput.value = brush[tool].size;
-    sizeInput.setAttribute('aria-label', tool === 'pen' ? 'Pen size' : 'Highlight width');
+    sizeToggle.dataset.toolPreview = tool;
+    sizeToggle.style.setProperty('--preset', brush[tool].size);
+    colorToggle.style.setProperty('--swatch', brush[tool].color);
+    sizes.replaceChildren();
+    for (let size = 1; size <= 5; size++) {
+      const preset = document.createElement('button');
+      preset.type = 'button';
+      preset.className = 'icon-button annotation-preset';
+      preset.dataset.toolPreview = tool;
+      preset.style.setProperty('--preset', size);
+      preset.append(document.createElement('span'));
+      const label = ['Extra fine', 'Fine', 'Medium', 'Broad', 'Extra broad'][size - 1];
+      preset.title = label;
+      preset.setAttribute('aria-label', label);
+      preset.setAttribute('aria-pressed', String(size === brush[tool].size));
+      preset.addEventListener('click', () => {
+        brush[tool].size = size;
+        sizeToggle.style.setProperty('--preset', size);
+        for (const option of sizes.children) option.setAttribute('aria-pressed', String(option === preset));
+        showPicker(null);
+        sizeToggle.focus();
+      });
+      sizes.append(preset);
+    }
     colors.replaceChildren();
     for (const [label, color] of PALETTES[tool]) {
       const swatch = document.createElement('button');
@@ -236,13 +268,25 @@ export function createAnnotations(list, panel, dialog, status) {
       swatch.style.setProperty('--swatch', color);
       swatch.addEventListener('click', () => {
         brush[tool].color = color;
+        colorToggle.style.setProperty('--swatch', color);
         for (const option of colors.children) option.setAttribute('aria-pressed', String(option === swatch));
+        showPicker(null);
+        colorToggle.focus();
       });
       colors.append(swatch);
     }
   }
-  sizeInput.addEventListener('input', () => {
-    if (brush[mode]) brush[mode].size = sizeInput.valueAsNumber;
+  function showPicker(picker) {
+    sizes.hidden = picker !== sizes;
+    colors.hidden = picker !== colors;
+    sizeToggle.setAttribute('aria-expanded', String(!sizes.hidden));
+    colorToggle.setAttribute('aria-expanded', String(!colors.hidden));
+  }
+
+  sizeToggle.addEventListener('click', () => showPicker(sizes.hidden ? sizes : null));
+  colorToggle.addEventListener('click', () => showPicker(colors.hidden ? colors : null));
+  document.addEventListener('pointerdown', event => {
+    if (!panel.contains(event.target)) showPicker(null);
   });
 
   list.addEventListener('pointerup', () => {

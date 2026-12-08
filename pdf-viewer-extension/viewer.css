@@ -66,7 +66,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 #zoom-value { width: 3ch; }
 #status { flex: 0 1 auto; min-width: 0; color: #c4c7c5; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
-.workspace { display: flex; flex: 1; min-height: 0; }
+.workspace { position: relative; display: flex; flex: 1; min-height: 0; }
 #sidebar { --sidebar-size: clamp(205px, 29vw, 288px); flex: 0 0 0; min-width: 0;
   overflow: clip; opacity: 0; background: #27292d; color: #e8eaed;
   transition: flex-basis .22s ease, opacity .18s ease;
@@ -118,7 +118,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 .presentation-toolbar-hidden .toolbar {
   transform: translateY(calc(-100% - 12px)); opacity: 0; pointer-events: none;
 }
-.presentation #sidebar, .presentation #annotation-tools {
+.presentation #sidebar {
   position: absolute; inset-block: var(--floating-toolbar-bottom, 58px) 10px;
   z-index: 2; margin: 0; border-radius: 12px;
   box-shadow: 0 8px 28px #0006; transition: transform .32s ease, opacity .3s ease;
@@ -126,11 +126,10 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 .presentation #sidebar { inset-inline-start: 8px; width: var(--sidebar-size);
   transform: translateX(calc(-100% - 12px)); }
 .presentation #sidebar[data-open="true"] { transform: none; }
-.presentation #annotation-tools { inset-inline-end: 8px; width: min(236px, 33vw); }
 .presentation-toolbar-hidden #sidebar,
 .presentation-toolbar-hidden #annotation-tools { opacity: 0; pointer-events: none; }
 .presentation-toolbar-hidden #sidebar[data-open="true"] { transform: translateX(calc(-100% - 12px)); }
-.presentation-toolbar-hidden #annotation-tools { transform: translateX(calc(100% + 12px)); }
+.presentation-toolbar-hidden #annotation-tools { transform: translateY(calc(100% + 20px)); }
 .book-turn-mask { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
 .book-turn-leaf { position: absolute; display: block; background: white; box-shadow: 0 3px 13px #0008; }
 #pages.laser-active, #pages.laser-active * { cursor: none; user-select: none; }
@@ -214,21 +213,38 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 #viewer-options button { display: block; width: 100%; text-align: left; }
 #viewer-options hr { border: 0; border-top: 1px solid #ffffff30; margin: 4px 2px; }
 #annotation-tools {
-  flex: 0 0 clamp(112px, 20vw, 236px); padding: 12px;
-  color: #eef2f6; background: #27292d; border-inline-start: 1px solid #454a52;
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(32px, 1fr));
-  gap: 8px; align-content: start; justify-items: center; overflow: auto;
-  transition: opacity .18s ease;
+  position: absolute; z-index: 2; inset: auto auto 14px 50%; translate: -50% 0;
+  display: flex; align-items: center; gap: 4px; padding: 6px;
+  max-width: calc(100% - 16px); color: #eef2f6; background: #27292df5;
+  border: 1px solid #4a505a; border-radius: 16px; box-shadow: 0 6px 22px #0007;
+  transition: transform .25s ease, opacity .22s ease;
 }
-#annotation-tools .icon-button { border-radius: 10px; }
+@starting-style { #annotation-tools:not([hidden]) { transform: translateY(10px); opacity: 0; } }
+#annotation-tools .icon-button { border-radius: 10px; flex: 0 1 32px; }
 #annotation-style {
-  grid-column: 1 / -1; width: 100%; min-width: 0; margin: 4px 0 0; padding: 8px 0;
-  border: 0; border-top: 1px solid #ffffff2e; font-size: 13px;
+  display: flex; gap: 4px; padding-inline-start: 5px; margin-inline-start: 2px;
+  border-inline-start: 1px solid #ffffff38;
 }
-#annotation-style legend { padding-inline-end: 6px; color: #cbd5e1; }
-#annotation-size { display: block; width: 100%; margin: 3px 0 9px; accent-color: #a8c7fa; }
-#annotation-colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(24px, 1fr));
-  gap: 5px; justify-items: center; }
+#annotation-style > button { width: 32px; flex: none; }
+.annotation-picker {
+  position: absolute; inset: auto 0 calc(100% + 8px) auto;
+  background: #27292d; border: 1px solid #4a505a; border-radius: 12px;
+  padding: 9px; box-shadow: 0 6px 24px #0008;
+}
+#annotation-sizes { display: flex; gap: 5px; }
+#annotation-colors { display: grid; grid-template-columns: repeat(5, 28px);
+  gap: 9px; justify-items: center; }
+#annotation-size-toggle span, .annotation-preset span {
+  display: inline-block; width: 15px; height: calc(1px + var(--preset, 2) * 1px);
+  border-radius: 5px; background: currentColor; transform: rotate(-45deg);
+}
+#annotation-size-toggle[data-tool-preview="highlight"] span,
+.annotation-preset[data-tool-preview="highlight"] span { border-radius: 1px; }
+#annotation-color-toggle span {
+  display: inline-block; width: 17px; height: 17px; vertical-align: middle;
+  background: var(--swatch); border: 1px solid #ffffff80; border-radius: 50%;
+}
+#annotation-tools button[aria-expanded="true"] { background: #49566a; }
 #annotation-tools .annotation-swatch {
   width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid #ffffff70;
   background: var(--swatch);
@@ -367,6 +383,8 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   max-width: calc(100vw - 96px); border: 1px solid #657387; border-radius: 12px;
   background: #303947; color: white; box-shadow: 0 3px 14px #0006;
 }
+body:has(#annotation-tools:not([hidden])) #annotation-save { bottom: 68px; }
+body:has(.annotation-picker:not([hidden])) #annotation-save { left: 12px; translate: none; }
 #save-annotated-pdf { background: #52698c; }
 @media print {
   .annotation-layer, #annotation-tools, #annotation-note-dialog, #annotation-save, #document-properties {
@@ -385,16 +403,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 }
 @media (max-width: 1000px) {
   .workspace { position: relative; }
-  #annotation-tools, .presentation #annotation-tools {
-    position: absolute; z-index: 2; inset: auto auto 12px 50%; translate: -50% 0;
-    width: max-content; max-width: calc(100% - 20px); margin: 0; padding: 7px;
-    grid-template-columns: repeat(5, minmax(32px, 1fr)); gap: 6px;
-    border: 1px solid #454a52; border-radius: 13px; box-shadow: 0 5px 20px #0008;
-  }
-  .presentation-toolbar-hidden #annotation-tools { transform: translateY(calc(100% + 15px)); }
-  #annotation-style { padding-block: 4px 0; }
   #annotation-save { bottom: 20px; left: 10px; translate: none; }
-  body:has(#annotation-tools:not([hidden])) #annotation-save { bottom: 155px; }
 }
 @media (max-width: 620px) {
   .toolbar { grid-template-columns: minmax(0, 1fr) auto; padding: 4px 8px; }

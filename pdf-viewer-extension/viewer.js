@@ -457,9 +457,6 @@ annotationButton.addEventListener('click', () => {
   document.querySelector('#annotation-history').hidden = annotationTray.hidden;
   annotationButton.setAttribute('aria-expanded', String(!annotationTray.hidden));
   if (annotationTray.hidden) annotations.clearTool();
-  if (fitMode && !presentationState && !matchMedia('(max-width: 1000px)').matches) {
-    fitPage(fitMode === 'width').catch(console.warn);
-  }
 });
 
 const propertiesDialog = document.querySelector('#document-properties');
