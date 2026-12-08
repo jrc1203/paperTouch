@@ -34,6 +34,44 @@ store package contains only the current paperTouch extension.
 
 [Chrome Web Store publishing instructions](https://developer.chrome.com/docs/webstore/publish)
 
+## Automatic releases after your approval
+
+Work on `update-test` and bump the manifest version for each store release.
+Push the branch and download the **paperTouch-test** artifact from its
+GitHub Actions run. Extract it and use **Load unpacked** in a test profile.
+Open a pull request from `update-test` into `main`. Your merge as the
+repository owner is the release approval. A direct push to `main` does
+not submit anything. A PR opened or updated before merge only builds a ZIP.
+
+After Google approves and publishes the manual first release:
+
+1. Follow [Use the Chrome Web Store API](https://developer.chrome.com/docs/webstore/using-api)
+   to enable the API and obtain an OAuth client and refresh token for the
+   publisher. Use the Chrome Web Store write scope. Keep credentials out
+   of chat and Git. Check the OAuth app's publishing status so a testing
+   consent screen does not leave you with a short-lived refresh token.
+2. In the GitHub repository, create the `chrome-web-store` environment
+   under **Settings → Environments**. If your GitHub plan offers
+   deployment branch restrictions, limit it to `main`.
+3. In that environment add variables `CWS_PUBLISHER_ID` and
+   `CWS_EXTENSION_ID`, and secrets `CWS_CLIENT_ID`,
+   `CWS_CLIENT_SECRET`, and `CWS_REFRESH_TOKEN`.
+4. In **Settings → Secrets and variables → Actions → Variables**, add
+   the repository variable `CWS_PUBLISH_ENABLED` with value `true`.
+   Leave this unset until the first listing is live and credentials are ready.
+5. For future releases, use **Create a merge commit** or **Squash and merge**.
+   Keep `update-test` around and merge `main` back into it after each release.
+   If your plan supports private branch protection, require a PR and the
+   `package` check for `main`. A solo maintainer's merge is the approval
+   in this workflow. GitHub does not let you approve your own PR as a reviewer.
+
+The publish job uploads the merged ZIP and submits it for Google review.
+Google releases approved updates using the listing's existing visibility.
+Use the Developer Dashboard to monitor the review. For a failed run, check
+whether the package is already uploaded or submitted before retrying. If an
+upload succeeded but submission failed, you can submit that draft from the
+dashboard. Unset `CWS_PUBLISH_ENABLED` to pause automatic submissions.
+
 ## Google Drive and Workspace Marketplace
 
 The Chrome ZIP is for the Chrome Web Store. A listing that adds **Open with
