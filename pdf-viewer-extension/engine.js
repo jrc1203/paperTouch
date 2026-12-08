@@ -252,6 +252,7 @@ export class PdfJsEngine {
     return {...result.info, pageCount: this.document.numPages,
       created: pdfjs.PDFDateString.toDateObject(CreationDate),
       modified: pdfjs.PDFDateString.toDateObject(ModDate),
+      rawMetadata: result.metadata?.getRaw() || null,
       claimedPdfA: result.metadata?.get('pdfaid:part')
         ? `PDF/A-${result.metadata.get('pdfaid:part')}${result.metadata.get('pdfaid:conformance') || ''}`
         : null};

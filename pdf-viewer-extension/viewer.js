@@ -39,6 +39,8 @@ let fileName = 'document.pdf';
 let downloadName = fileName;
 let fitMode = null;
 let documentInfo;
+let presentationState;
+let currentSheet;
 let fitRequest = 0;
 let pointerAnchor;
 let fileProgressKey;
@@ -68,9 +70,10 @@ function scheduleProgressSave() {
 function saveProgress() {
   clearTimeout(progressTimer);
   if (!fileProgressKey) return;
-  const progress = {page: currentPage, zoom, manualZoom, fit: fitMode, zoomDpi: 300,
+  const progress = {page: currentPage, zoom: presentationState?.zoom ?? zoom, manualZoom,
+    fit: presentationState ? presentationState.fit : fitMode, zoomDpi: 300,
     book: bookButton.getAttribute('aria-pressed') === 'true',
-    spread: list.classList.contains('two-page')};
+    spread: presentationState?.spread ?? list.classList.contains('two-page')};
   const serialized = JSON.stringify(progress);
   if (lastSavedProgress === serialized) return;
   lastSavedProgress = serialized;
@@ -436,7 +439,7 @@ sidebarToggle.addEventListener('click', () => {
   // Refit after the panel reaches its final width, including reduced motion.
   sidebar.getBoundingClientRect();
   Promise.allSettled(sidebar.getAnimations().map(animation => animation.finished)).then(() => {
-    if (sidebar.dataset.open === String(open) && records.size) fitPage(true).catch(console.warn);
+    if (sidebar.dataset.open === String(open) && records.size && !presentationState) fitPage(true).catch(console.warn);
   });
 });
 document.querySelector('#show-thumbnails').addEventListener('click', () => setSidebarTab(false));
@@ -451,9 +454,12 @@ annotationTray.addEventListener('click', event => {
 
 annotationButton.addEventListener('click', () => {
   annotationTray.hidden = !annotationTray.hidden;
+  document.querySelector('#annotation-history').hidden = annotationTray.hidden;
   annotationButton.setAttribute('aria-expanded', String(!annotationTray.hidden));
   if (annotationTray.hidden) annotations.clearTool();
-  if (fitMode) fitPage(fitMode === 'width').catch(console.warn);
+  if (fitMode && !presentationState && !matchMedia('(max-width: 1000px)').matches) {
+    fitPage(fitMode === 'width').catch(console.warn);
+  }
 });
 
 const propertiesDialog = document.querySelector('#document-properties');
@@ -490,6 +496,9 @@ document.querySelector('#show-document-properties').addEventListener('click', as
   ];
   const details = propertiesDialog.querySelector('dl');
   details.replaceChildren();
+  const raw = propertiesDialog.querySelector('#raw-metadata');
+  raw.open = false;
+  raw.querySelector('pre').textContent = info.rawMetadata || 'No XMP metadata is embedded in this PDF.';
   for (const fields of groups) {
     const group = document.createElement('div');
     for (const [label, value] of fields) {
@@ -613,6 +622,7 @@ function createPagePlaceholders(pageCount, initialSize) {
 }
 
 function updatePageNumber() {
+  if (list.classList.contains('page-by-page')) return;
   const viewport = list.getBoundingClientRect();
   const center = viewport.top + viewport.height / 2;
   let closest = currentPage;
@@ -636,10 +646,19 @@ function goToPage(pageNumber) {
   const bounded = Math.max(1, Math.min(records.size, Math.round(pageNumber)));
   const page = list.querySelector(`[data-page-number="${bounded}"]`);
   if (!page) return;
+  const previous = currentPage;
   currentPage = bounded;
   scheduleProgressSave();
   pageNumberInput.value = String(bounded);
-  page.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
+  if (list.classList.contains('page-by-page')) {
+    currentSheet?.classList.remove('current-sheet');
+    currentSheet = page;
+    page.classList.add('current-sheet');
+    list.scrollTo(0, 0);
+    if (previous !== bounded) updatePresentationToolbar(Math.sign(bounded - previous) * list.clientHeight);
+  } else {
+    page.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
+  }
   renderPage(page);
   return page;
 }
@@ -736,7 +755,6 @@ let wheelZoom = 0;
 let wheelFrame = 0;
 document.addEventListener('wheel', event => {
   if (!event.ctrlKey && !event.metaKey) {
-    if (list.contains(event.target)) updatePresentationToolbar(event.deltaY);
     return;
   }
   event.preventDefault();
@@ -782,8 +800,26 @@ const bookButton = document.querySelector('#book-mode');
 bookButton.addEventListener('click', () => {
   bookButton.setAttribute('aria-pressed',
       String(bookButton.getAttribute('aria-pressed') !== 'true'));
+  syncPaging();
+  if (list.classList.contains('page-by-page')) fitPage(false).catch(console.warn);
   scheduleProgressSave();
 });
+
+const continuousButton = document.querySelector('#presentation-continuous');
+continuousButton.addEventListener('click', () => {
+  continuousButton.setAttribute('aria-pressed',
+      String(continuousButton.getAttribute('aria-pressed') !== 'true'));
+  syncPaging();
+});
+
+function syncPaging() {
+  const paged = !list.classList.contains('two-page') &&
+      (presentationState ? continuousButton.getAttribute('aria-pressed') !== 'true'
+        : bookButton.getAttribute('aria-pressed') === 'true');
+  list.classList.toggle('page-by-page', paged);
+  if (!paged) currentSheet?.classList.remove('current-sheet');
+  if (records.size) goToPage(currentPage);
+}
 
 function turnBookPage(direction, animate = true) {
   if (!records.size) return;
@@ -853,6 +889,7 @@ function setSpread(enabled) {
     (enabled ? row : layout).append(page);
   }
   list.replaceChildren(layout);
+  syncPaging();
   refreshPageRenders();
   if (records.size) goToPage(selectedPage);
 }
@@ -1038,14 +1075,22 @@ async function printDocument(first, last) {
 }
 
 async function enterPresentation() {
+  if (!records.size || presentationState) return;
   try {
-    document.body.classList.add('presentation');
     await document.body.requestFullscreen();
-    goToPage(currentPage);
   } catch (error) {
-    document.body.classList.remove('presentation');
     console.warn('Presentation mode could not start', error);
+    return;
   }
+  presentationState = {zoom, fit: fitMode, spread: list.classList.contains('two-page')};
+  document.body.classList.add('presentation');
+  continuousButton.hidden = false;
+  continuousButton.setAttribute('aria-pressed', 'false');
+  if (presentationState.spread) setSpread(false);
+  else syncPaging();
+  twoPageButton.hidden = true;
+  bookButton.hidden = true;
+  fitPage(false).catch(console.warn);
 }
 
 const laserButton = document.querySelector('#laser-toggle');
@@ -1116,26 +1161,25 @@ list.addEventListener('click', event => {
 list.addEventListener('pointerleave', () => { laserDot.hidden = true; });
 
 let lastPresentationScroll = 0;
-let refittingPresentation = 0;
+let presentationDistance = 0;
 
 function setPresentationToolbarHidden(hidden) {
   const classes = document.body.classList;
   if (!classes.contains('presentation') || classes.contains('presentation-toolbar-hidden') === hidden) return;
   classes.toggle('presentation-toolbar-hidden', hidden);
-  if (!fitMode || !records.size) return;
-  const refit = ++refittingPresentation;
-  fitPage(fitMode === 'width').catch(console.warn).finally(() => {
-    requestAnimationFrame(() => {
-      if (refit === refittingPresentation) refittingPresentation = 0;
-      lastPresentationScroll = list.scrollTop;
-    });
-  });
+  presentationDistance = 0;
 }
 
 function updatePresentationToolbar(delta) {
-  if (!document.body.classList.contains('presentation') || Math.abs(delta) < 2) return;
+  if (!document.body.classList.contains('presentation') || !delta) return;
   const popupOpen = !findBar.hidden || document.querySelector(':popover-open, dialog[open]');
-  setPresentationToolbarHidden(delta > 0 && !popupOpen);
+  if (delta < 0 || popupOpen) {
+    presentationDistance = 0;
+    setPresentationToolbarHidden(false);
+    return;
+  }
+  presentationDistance += delta;
+  if (presentationDistance >= list.clientHeight - 2) setPresentationToolbarHidden(true);
 }
 
 document.addEventListener('pointermove', event => {
@@ -1146,15 +1190,22 @@ toolbar.addEventListener('focusin', () => {
 });
 
 document.addEventListener('fullscreenchange', () => {
-  const presenting = document.fullscreenElement === document.body &&
-      document.body.classList.contains('presentation');
+  if (document.fullscreenElement) return;
   lastPresentationScroll = list.scrollTop;
-  document.body.classList.remove('presentation-toolbar-hidden');
-  if (!presenting) {
-    document.body.classList.remove('presentation');
+  presentationDistance = 0;
+  document.body.classList.remove('presentation-toolbar-hidden', 'presentation');
+  if (presentationState) {
+    const previous = presentationState;
+    presentationState = null;
+    continuousButton.hidden = true;
+    twoPageButton.hidden = false;
+    bookButton.hidden = previous.spread;
     setLaser(false);
+    if (previous.spread !== list.classList.contains('two-page')) setSpread(previous.spread);
+    else syncPaging();
+    if (previous.fit) fitPage(previous.fit === 'width').catch(console.warn);
+    else setZoom(previous.zoom * 100);
   }
-  if (fitMode && records.size) fitPage(fitMode === 'width').catch(console.warn);
   placeFind();
 });
 
@@ -1207,7 +1258,7 @@ document.addEventListener('keydown', event => {
 });
 list.addEventListener('scroll', () => {
   const top = list.scrollTop;
-  if (!refittingPresentation) updatePresentationToolbar(top - lastPresentationScroll);
+  if (!list.classList.contains('page-by-page')) updatePresentationToolbar(top - lastPresentationScroll);
   lastPresentationScroll = top;
   requestAnimationFrame(updatePageNumber);
 });
@@ -1260,6 +1311,7 @@ async function openPdf() {
     createPagePlaceholders(metadata.pageCount, firstPageSize);
     if (saved?.book === true) bookButton.setAttribute('aria-pressed', 'true');
     if (saved?.spread === true) setSpread(true);
+    else syncPaging();
     if (Number.isInteger(saved?.page)) goToPage(saved.page);
     if (saved?.fit === 'width' || saved?.fit === 'page') {
       fitPage(saved.fit === 'width').catch(error => console.warn('Could not restore fit', error));

@@ -22,7 +22,10 @@ export function createAnnotations(list, panel, dialog, status) {
   let mode = 'read';
   let pendingNote;
   const noteText = dialog.querySelector('textarea');
-  const undo = panel.querySelector('#annotation-undo');
+  const undo = document.querySelector('#annotation-undo');
+  const redo = document.querySelector('#annotation-redo');
+  const undoHistory = [];
+  const redoHistory = [];
   const savePrompt = document.querySelector('#annotation-save');
   const recovery = document.querySelector('#annotation-recovery');
   const stylePanel = panel.querySelector('#annotation-style');
@@ -87,24 +90,40 @@ export function createAnnotations(list, panel, dialog, status) {
       if (mark.color) shape.style[mark.kind === 'pen' ? 'stroke' : 'fill'] = mark.color;
       if (mark.kind === 'pen' && mark.width) shape.style.strokeWidth = mark.width;
     }
-    shape.addEventListener('click', event => {
+    function erase(event) {
       if (mode !== 'delete') return;
+      event.preventDefault();
       event.stopPropagation();
+      remember();
       marks = marks.filter(other => other !== mark && (!mark.group || other.group !== mark.group));
       save();
-    });
+    }
+    shape.addEventListener('click', erase);
     layer.append(shape);
+    if (mark.kind === 'pen') {
+      const hit = shape.cloneNode(false);
+      hit.classList.add('annotation-erase-target');
+      hit.addEventListener('click', erase);
+      layer.append(hit);
+    }
     return shape;
   }
 
   function refresh() {
-    undo.disabled = marks.length === 0;
+    undo.disabled = !undoHistory.length;
+    redo.disabled = !redoHistory.length;
     for (const layer of list.querySelectorAll('.annotation-layer')) {
       layer.replaceChildren();
       for (const mark of marks) {
         if (mark.page === Number(layer.dataset.page)) draw(layer, mark);
       }
     }
+  }
+
+  function remember() {
+    undoHistory.push(marks.slice());
+    if (undoHistory.length > 50) undoHistory.shift();
+    redoHistory.length = 0;
   }
 
   function save() {
@@ -126,12 +145,15 @@ export function createAnnotations(list, panel, dialog, status) {
     if (event.submitter?.value === 'cancel') return;
     event.preventDefault();
     if (event.submitter?.value === 'delete') {
+      remember();
       marks = marks.filter(mark => mark !== pendingNote);
     } else {
       const text = noteText.value.trim();
       if (!text) return;
-      pendingNote.text = text;
-      if (!marks.includes(pendingNote)) marks.push(pendingNote);
+      remember();
+      const updated = {...pendingNote, text};
+      if (marks.includes(pendingNote)) marks = marks.map(mark => mark === pendingNote ? updated : mark);
+      else marks.push(updated);
     }
     dialog.close();
     save();
@@ -185,6 +207,7 @@ export function createAnnotations(list, panel, dialog, status) {
     }
     if (!groups.length) return;
     const group = crypto.randomUUID();
+    remember();
     marks.push(...groups.map(mark => ({...mark, group})));
     selection.removeAllRanges();
     status.textContent = '';
@@ -231,8 +254,15 @@ export function createAnnotations(list, panel, dialog, status) {
     });
   }
   undo.addEventListener('click', () => {
-    const mark = marks.pop();
-    if (mark?.group) marks = marks.filter(other => other.group !== mark.group);
+    if (!undoHistory.length) return;
+    redoHistory.push(marks);
+    marks = undoHistory.pop();
+    save();
+  });
+  redo.addEventListener('click', () => {
+    if (!redoHistory.length) return;
+    undoHistory.push(marks);
+    marks = redoHistory.pop();
     save();
   });
   document.addEventListener('keydown', event => {
@@ -299,8 +329,13 @@ export function createAnnotations(list, panel, dialog, status) {
         }, options);
         layer.addEventListener('lostpointercapture', () => {
           controller.abort();
-          if (mark.points.length > 1) marks.push(mark);
-          save();
+          if (mark.points.length > 1) {
+            remember();
+            marks.push(mark);
+            save();
+          } else {
+            refresh();
+          }
         }, {...options, once: true});
       });
       return layer;
