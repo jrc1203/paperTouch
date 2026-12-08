@@ -1,14 +1,14 @@
-# SimpleView privacy policy
+# paperTouch privacy policy
 
-SimpleView is maintained by Joydeep Roy Chowdhury (JoyRC).
+paperTouch is maintained by Joydeep Roy Chowdhury (JoyRC).
 
-SimpleView processes PDFs in Chrome on your device. The extension does not
+paperTouch processes PDFs in Chrome on your device. The extension does not
 send PDF contents, annotations, or reading history to the maintainer or to an
 analytics service. When you open a web PDF, Chrome contacts its source and
-provides the response to SimpleView. Clicking an external link in a PDF
+provides the response to paperTouch. Clicking an external link in a PDF
 opens that destination in Chrome.
 
-SimpleView stores reading preferences, page and zoom progress indexed by a
+paperTouch stores reading preferences, page and zoom progress indexed by a
 hash of the document URL, and unsaved annotations if you enable draft
 recovery. These records live in the local extension storage for your Chrome
 profile. Draft recovery is off by default. Turning it off in a document

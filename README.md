@@ -1,6 +1,6 @@
 # PDF Reading Modes
 
-**SimpleView** is the current extension by **Joydeep Roy Chowdhury (JoyRC)**.
+**paperTouch** is the current extension by **Joydeep Roy Chowdhury (JoyRC)**.
 Start with its [README](pdf-viewer-extension/README.md). This root README
 describes the earlier overlay prototype.
 

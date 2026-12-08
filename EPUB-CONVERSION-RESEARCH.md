@@ -1,34 +1,34 @@
-# PDFCraft review and SimpleView conversion plan
+# PDFCraft review and paperTouch conversion plan
 
 ## What PDFCraft contributes
 
 1. **Separate the viewer from document processing.** PDFCraft puts parsing,
    rendering, and export behind a session API. Its desktop and browser apps
    use a Rust engine, and its web app compiles the egui interface to WebAssembly.
-   SimpleView can adopt that separation by adding a conversion worker beside
+   paperTouch can adopt that separation by adding a conversion worker beside
    its existing PDF.js adapter. [Architecture](https://github.com/storytold/pdfcraft/blob/main/docs/architecture.md)
    · [Engine API](https://github.com/storytold/pdfcraft/blob/main/crates/engine/README.md)
 2. **Use a common document model for conversions.** PDFCraft's workspace
    identifies separate writers and a Word document model. Its PDF creation
-   crate handles explicit page sizes and fonts. For SimpleView, a smaller
+   crate handles explicit page sizes and fonts. For paperTouch, a smaller
    shared model could represent headings, paragraphs, images, links, and
    chapter order. Each converter would translate that model into its own
    output format. [Cargo workspace](https://github.com/storytold/pdfcraft/blob/main/Cargo.toml)
    · [PDF creation](https://github.com/storytold/pdfcraft/blob/main/crates/create/README.md)
 3. **Keep OCR separate.** PDFCraft treats scan recognition as its own job
    with word locations, confidence, and optional review. Its built-in
-   recognizer has separately licensed models. SimpleView can defer OCR until
+   recognizer has separately licensed models. paperTouch can defer OCR until
    basic conversion works and use image pages for scanned PDFs in the meantime.
    [OCR crate](https://github.com/storytold/pdfcraft/blob/main/crates/ocr/README.md)
 4. **Verify results against real documents.** PDFCraft checks reading order
-   against an independent extractor. For SimpleView, test prose, two columns,
+   against an independent extractor. For paperTouch, test prose, two columns,
    tables, scanned pages, different languages, and a large textbook. The
    public documentation reviewed here does not identify a PDF ↔ EPUB converter
    ready to reuse. [Project README](https://github.com/storytold/pdfcraft)
 5. **Review licenses per component.** The workspace declares MIT or Apache
    2.0. Fonts, icons, vendored code, and OCR models have their own terms.
    A future import needs an exact revision, applicable license and notices,
-   and attribution in SimpleView. This review uses PDFCraft as a reference.
+   and attribution in paperTouch. This review uses PDFCraft as a reference.
    [License inventory](https://github.com/storytold/pdfcraft/blob/main/LICENSES.toml)
    · [Notice](https://github.com/storytold/pdfcraft/blob/main/NOTICE)
 
@@ -63,7 +63,7 @@ original file and avoid overwriting it.
 
 ## Word, JPEG, text editing, and signatures
 
-| Request | PDFCraft source | Reuse in SimpleView |
+| Request | PDFCraft source | Reuse in paperTouch |
 | --- | --- | --- |
 | PDF to Word | [Export crate](https://github.com/storytold/pdfcraft/blob/main/crates/export/src/lib.rs) builds DOCX from extracted content and infers layout. | A candidate for a bundled Rust-to-WASM worker. Test tables, formulas, fonts, and reading order. |
 | Word to PDF | [Create crate](https://github.com/storytold/pdfcraft/blob/main/crates/create/README.md) delegates conversion to a local LibreOffice process. | The existing path requires a desktop companion and does not run in the browser build. |

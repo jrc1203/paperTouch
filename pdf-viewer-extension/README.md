@@ -1,4 +1,4 @@
-# SimpleView
+# paperTouch
 
 Created by **Joydeep Roy Chowdhury (JoyRC)**.
 [GitHub](https://github.com/jrc1203) · [LinkedIn](https://www.linkedin.com/in/joyrc123)
