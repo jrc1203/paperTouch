@@ -55,23 +55,21 @@ export function createAnnotations(list, panel, dialog, status) {
     const angle = Number(layer.dataset.rotation);
     const points = mark.points.map(point => rotatePoint(point, angle));
     const shape = document.createElementNS(SVG,
-        mark.kind === 'highlight' ? 'polygon' : mark.kind === 'pen' ? 'polyline' : 'path');
+        mark.kind === 'highlight' ? 'polygon' : mark.kind === 'pen' ? 'polyline' : 'foreignObject');
     shape.classList.add('annotation-' + mark.kind);
     if (mark.kind === 'note') {
       const [x, y] = points[0].map(value => value * 100);
-      shape.setAttribute('d', `M${x} ${y} v-2 q0-.55.55-.55 h2.6 q.55 0 .55.55
-          v1.55 q0 .55-.55.55 h-2.05 l-1.1 .85 z`);
-      shape.setAttribute('role', 'button');
-      shape.setAttribute('tabindex', '0');
-      shape.setAttribute('aria-label', 'Read or edit note');
-      const open = () => { if (mode !== 'delete') showNote(mark); };
-      shape.addEventListener('click', open);
-      shape.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          open();
-        }
-      });
+      shape.setAttribute('x', Math.min(x, 73));
+      shape.setAttribute('y', Math.min(y, 87));
+      shape.setAttribute('width', 27);
+      shape.setAttribute('height', 13);
+      const comment = document.createElement('button');
+      comment.type = 'button';
+      comment.className = 'annotation-comment';
+      comment.textContent = mark.text;
+      comment.title = 'Edit comment';
+      comment.addEventListener('click', () => { if (mode !== 'delete') showNote(mark); });
+      shape.append(comment);
     } else {
       shape.setAttribute('points', points.map(([x, y]) => [x * 100, y * 100].join(',')).join(' '));
     }
@@ -190,7 +188,6 @@ export function createAnnotations(list, panel, dialog, status) {
   for (const button of panel.querySelectorAll('[data-tool]')) {
     button.addEventListener('click', () => {
       selectTool(button.dataset.tool === mode ? 'read' : button.dataset.tool);
-      panel.hidePopover();
     });
   }
   undo.addEventListener('click', () => {
@@ -203,6 +200,7 @@ export function createAnnotations(list, panel, dialog, status) {
   });
 
   return {
+    clearTool() { selectTool('read'); },
     getMarks() { return structuredClone(marks); },
     acknowledgeExport(exportedMarks) {
       if (JSON.stringify(exportedMarks) !== JSON.stringify(marks)) return;

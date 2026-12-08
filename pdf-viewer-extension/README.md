@@ -24,7 +24,8 @@ reading preferences and progress.
 
 - Open **⋮ → Book turns** for animated Left and Right Arrow navigation.
   Book turns are available in single-page view.
-- Open the pencil icon and select Highlighter before dragging over text.
+- Open the sketch icon to show the annotation panel on the right. Select
+  Highlighter before dragging over text.
   Draw with the pen, place a note, or select Delete and click a mark.
   Turn on **⋮ → Restore annotation drafts** if you want unsaved edits to
   return after reopening a PDF. This is off by default and uses extension
@@ -36,7 +37,8 @@ reading preferences and progress.
   Print preparation has its own resolution and memory limits.
 - In **Present**, scroll down to hide the floating toolbar. Scroll up or
   move the pointer to the top edge to bring it back. The laser works in
-  both views. Drag to draw a temporary trail that fades after about six seconds.
+  both views. Drag to draw a temporary trail that holds for about two seconds,
+  then softly pulses and fades.
 - Click **Find** to open or close its compact panel below the toolbar.
 
 - Click the floating button or press **Alt+P** to cycle reading modes.

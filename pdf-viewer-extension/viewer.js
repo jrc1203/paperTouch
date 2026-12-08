@@ -2,6 +2,8 @@ import {PdfJsEngine} from './engine.js';
 import {initReadingModes, paperGrain, paperWear} from './reading-modes.js';
 import {makeDarkCanvas} from './smart-dark.js';
 import {createAnnotations} from './annotations.js';
+document.querySelector('.workspace').append(
+    document.querySelector('#annotation-panel-template').content.cloneNode(true));
 import {initPaperSettings, progressKey} from './reading-preferences.js';
 
 const list = document.querySelector('#pages');
@@ -35,7 +37,7 @@ let rotation = 0;
 let originalBytes;
 let fileName = 'document.pdf';
 let fitMode = null;
-let fittedPage;
+let documentInfo;
 let fitRequest = 0;
 let pointerAnchor;
 let fileProgressKey;
@@ -439,19 +441,52 @@ document.querySelector('#show-outline').addEventListener('click', () => setSideb
 const findButton = document.querySelector('#show-find');
 const toolbar = document.querySelector('.toolbar');
 const annotationTray = document.querySelector('#annotation-tools');
-const annotationButton = document.querySelector('[popovertarget="annotation-tools"]');
+const annotationButton = document.querySelector('#annotation-toggle');
+annotationTray.addEventListener('click', event => {
+  if (event.target.closest('[data-tool]') && laserOn()) setLaser(false);
+});
 
-function placeAnnotationTray() {
-  const pageBox = document.querySelector('.page-field').getBoundingClientRect();
-  const pencil = annotationButton.getBoundingClientRect();
-  const leftEdge = Math.min(pageBox.left, pencil.left);
-  const rightEdge = Math.max(pageBox.right, pencil.right);
-  const width = Math.min(Math.max(204, rightEdge - leftEdge), window.innerWidth - 16);
-  const left = Math.max(8, Math.min(leftEdge, window.innerWidth - width - 8));
-  annotationTray.style.width = `${width}px`;
-  annotationTray.style.left = `${left}px`;
-  annotationTray.style.top = `${toolbar.getBoundingClientRect().bottom + 7}px`;
-}
+annotationButton.addEventListener('click', () => {
+  annotationTray.hidden = !annotationTray.hidden;
+  annotationButton.setAttribute('aria-expanded', String(!annotationTray.hidden));
+  if (annotationTray.hidden) annotations.clearTool();
+  if (fitMode) fitPage(fitMode === 'width').catch(console.warn);
+});
+
+const propertiesDialog = document.querySelector('#document-properties');
+document.querySelector('#show-document-properties').addEventListener('click', async () => {
+  if (!documentInfo || propertiesDialog.open) return;
+  document.querySelector('#viewer-options').hidePopover();
+  const info = documentInfo;
+  const pageSize = await engine.getPageSize(currentPage, 1, rotation).catch(() => null);
+  const size = originalBytes.byteLength;
+  const formattedSize = size >= 1e6 ? `${(size / 1e6).toFixed(1)} MB` : `${(size / 1e3).toFixed(1)} KB`;
+  const dimensions = pageSize ? `${(pageSize.width / 72).toFixed(2)} × ${(pageSize.height / 72).toFixed(2)} in` +
+      (pageSize.width >= pageSize.height ? ' (landscape)' : ' (portrait)') : null;
+  const groups = [
+    [['File name', fileName], ['File size', formattedSize]],
+    [['Title', info.Title], ['Author', info.Author], ['Subject', info.Subject], ['Keywords', info.Keywords],
+      ['Created', info.created?.toLocaleString()], ['Modified', info.modified?.toLocaleString()],
+      ['Application', info.Creator]],
+    [['PDF producer', info.Producer], ['PDF version', info.PDFFormatVersion],
+      ['Page count', info.pageCount], ['Page size', dimensions],
+      ['Fast web view', typeof info.IsLinearized === 'boolean' ? (info.IsLinearized ? 'Yes' : 'No') : null]],
+  ];
+  const details = propertiesDialog.querySelector('dl');
+  details.replaceChildren();
+  for (const fields of groups) {
+    const group = document.createElement('div');
+    for (const [label, value] of fields) {
+      const term = document.createElement('dt');
+      const description = document.createElement('dd');
+      term.textContent = label;
+      description.textContent = value || '—';
+      group.append(term, description);
+    }
+    details.append(group);
+  }
+  if (!propertiesDialog.open) propertiesDialog.showModal();
+});
 
 function placeFind() {
   if (findBar.hidden) return;
@@ -478,12 +513,10 @@ findButton.addEventListener('click', () => setFindOpen(findBar.hidden));
 document.querySelector('#close-find').addEventListener('click', () => setFindOpen(false, true));
 function placeToolbarPanels() {
   placeFind();
-  if (annotationTray.matches(':popover-open')) placeAnnotationTray();
+  const bottom = toolbar.offsetHeight + 14;
+  document.body.style.setProperty('--floating-toolbar-bottom', `${bottom}px`);
 }
 
-annotationTray.addEventListener('beforetoggle', event => {
-  if (event.newState === 'open') placeAnnotationTray();
-});
 new ResizeObserver(placeToolbarPanels).observe(toolbar);
 toolbar.addEventListener('transitionend', placeToolbarPanels);
 window.addEventListener('resize', placeToolbarPanels);
@@ -560,7 +593,6 @@ function createPagePlaceholders(pageCount, initialSize) {
 }
 
 function updatePageNumber() {
-  if (fitMode === 'page') return;
   const viewport = list.getBoundingClientRect();
   const center = viewport.top + viewport.height / 2;
   let closest = currentPage;
@@ -580,23 +612,14 @@ function updatePageNumber() {
   pageNumberInput.value = String(currentPage);
 }
 
-function goToPage(pageNumber, refit = true) {
+function goToPage(pageNumber) {
   const bounded = Math.max(1, Math.min(records.size, Math.round(pageNumber)));
   const page = list.querySelector(`[data-page-number="${bounded}"]`);
   if (!page) return;
   currentPage = bounded;
   scheduleProgressSave();
   pageNumberInput.value = String(bounded);
-  if (fitMode === 'page') {
-    const oldSurface = fittedPage?.closest('.page-spread') ?? fittedPage;
-    oldSurface?.classList.remove('fit-current');
-    fittedPage = page;
-    (page.closest('.page-spread') ?? page).classList.add('fit-current');
-    list.scrollTop = 0;
-    if (refit) fitPage(false).catch(console.warn);
-  } else {
-    page.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
-  }
+  page.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
   renderPage(page);
   return page;
 }
@@ -634,15 +657,11 @@ function setZoom(value, minimum = 5, fit = null, page = currentPage, anchor = nu
   fitCycle.dataset.fit = fit || 'normal';
   fitCycle.title = label;
   fitCycle.setAttribute('aria-label', label);
-  if (fit !== 'page') {
-    (fittedPage?.closest('.page-spread') ?? fittedPage)?.classList.remove('fit-current');
-    fittedPage = undefined;
-  }
   list.classList.toggle('fit-single', fit === 'page');
   list.classList.toggle('fit-width', fit === 'width');
   refreshPageRenders();
   if (!records.size) return;
-  goToPage(page, false);
+  goToPage(page);
   if (anchor) {
     const bounds = anchor.page.getBoundingClientRect();
     list.scrollBy({
@@ -662,7 +681,7 @@ list.addEventListener('pointermove', event => {
     y: (event.clientY - bounds.top) / bounds.height};
 });
 
-async function fitPage(widthOnly, usePointer = false) {
+async function fitPage(widthOnly, usePointer = false, auto = false) {
   if (!records.size) return;
   const request = ++fitRequest;
   const anchor = widthOnly && usePointer && visiblePages.has(pointerAnchor?.page)
@@ -681,30 +700,22 @@ async function fitPage(widthOnly, usePointer = false) {
     records.get(page).dimensions = sideways ? {width: height, height: width} : {width, height};
   }
   const style = getComputedStyle(list);
-  const horizontalInset = widthOnly ? 4 : parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
   const gutter = pages.length === 2 ? parseFloat(style.columnGap) : 0;
   const width = sizes.reduce((sum, size) => sum + size.width, 0);
-  const widthZoom = (list.clientWidth - horizontalInset - gutter) / (width * BASE_SCALE);
+  const widthZoom = (list.clientWidth - 4 - gutter) / (width * BASE_SCALE);
   const height = Math.max(...sizes.map(size => size.height));
-  const verticalInset = widthOnly ? 0 : 20;
-  const heightZoom = (list.clientHeight - verticalInset) / (height * BASE_SCALE);
+  const toolbarInset = document.body.classList.contains('presentation') ? toolbar.offsetHeight + 14 : 0;
+  const heightZoom = (list.clientHeight - toolbarInset - 8) / (height * BASE_SCALE);
+  if (auto) widthOnly = widthZoom <= heightZoom;
   setZoom(Math.min(widthZoom, widthOnly ? Infinity : heightZoom) * 100,
       1, widthOnly ? 'width' : 'page', target, anchor);
 }
 
 let wheelZoom = 0;
 let wheelFrame = 0;
-let lastFitTurn = -Infinity;
 document.addEventListener('wheel', event => {
   if (!event.ctrlKey && !event.metaKey) {
     if (list.contains(event.target)) updatePresentationToolbar(event.deltaY);
-    if (fitMode === 'page' && event.deltaY && list.contains(event.target)) {
-      event.preventDefault();
-      if (event.timeStamp - lastFitTurn > 300) {
-        lastFitTurn = event.timeStamp;
-        turnBookPage(Math.sign(event.deltaY), false);
-      }
-    }
     return;
   }
   event.preventDefault();
@@ -719,12 +730,9 @@ document.addEventListener('wheel', event => {
 }, {passive: false});
 
 function rotateBy(amount) {
+  if (!records.size) return;
   rotation = (rotation + amount + 360) % 360;
-  if (fitMode) {
-    fitPage(fitMode === 'width').catch(console.warn);
-    return;
-  }
-  refreshPageRenders();
+  fitPage(false, false, true).catch(console.warn);
 }
 
 function commitPageNumber() {
@@ -773,12 +781,12 @@ function turnBookPage(direction, animate = true) {
 }
 
 twoPageButton.addEventListener('click', () => {
-  setSpread(!list.classList.contains('two-page'));
-  if (fitMode) fitPage(fitMode === 'width').catch(console.warn);
+  const enabled = !list.classList.contains('two-page');
+  setSpread(enabled);
+  if (enabled || fitMode) fitPage(enabled || fitMode === 'width').catch(console.warn);
 });
 
 function setSpread(enabled) {
-  (fittedPage?.closest('.page-spread') ?? fittedPage)?.classList.remove('fit-current');
   twoPageButton.setAttribute('aria-pressed', String(enabled));
   bookButton.hidden = enabled;
   if (enabled) pageTurn?.cancel();
@@ -832,7 +840,6 @@ document.querySelector('#dismiss-annotation-save').addEventListener('click', () 
   annotationSave.hidden = true;
 });
 document.querySelector('#annotation-export').addEventListener('click', () => {
-  document.querySelector('#annotation-tools').hidePopover();
   saveAnnotated.click();
 });
 saveAnnotated.addEventListener('click', async () => {
@@ -994,13 +1001,16 @@ function endLaserStroke() {
   if (!laserStroke) return;
   const {line} = laserStroke;
   laserStroke = undefined;
-  const fade = line.animate([{opacity: 1}, {opacity: 0}], {
-    delay: 5000, duration: 1500, fill: 'forwards',
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fade = line.animate(reducedMotion ? [{opacity: 1}, {opacity: 0}] :
+    [{opacity: 1}, {opacity: .56, offset: .38}, {opacity: 1, offset: .65}, {opacity: 0}], {
+    delay: 2200, duration: 1150, fill: 'forwards',
   });
   fade.finished.then(() => line.remove()).catch(() => {});
 }
 
 function setLaser(enabled) {
+  if (enabled) annotations.clearTool();
   laserButton.setAttribute('aria-pressed', String(enabled));
   list.classList.toggle('laser-active', enabled);
   laserDot.hidden = true;
@@ -1147,6 +1157,7 @@ async function openPdf() {
     originalBytes = bytes;
     fileName = pdfFilename(streamInfo.originalUrl);
     const metadata = await engine.load(bytes, {url: streamInfo.originalUrl});
+    documentInfo = metadata;
     title.textContent = metadata.Title || fileName;
     status.textContent = '';
     pageCountLabel.textContent = String(metadata.pageCount);

@@ -243,7 +243,10 @@ export class PdfJsEngine {
 
   async getMetadata() {
     const result = await this.document.getMetadata();
-    return {...result.info, pageCount: this.document.numPages};
+    const {CreationDate, ModDate} = result.info;
+    return {...result.info, pageCount: this.document.numPages,
+      created: pdfjs.PDFDateString.toDateObject(CreationDate),
+      modified: pdfjs.PDFDateString.toDateObject(ModDate)};
   }
 
   async destroy() {
