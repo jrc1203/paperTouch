@@ -51,8 +51,9 @@ After Google approves and publishes the manual first release:
    of chat and Git. Check the OAuth app's publishing status so a testing
    consent screen does not leave you with a short-lived refresh token.
 2. In the GitHub repository, create the `chrome-web-store` environment
-   under **Settings → Environments**. If your GitHub plan offers
-   deployment branch restrictions, limit it to `main`.
+   under **Settings → Environments** and limit deployments to `main`.
+   A private personal repository needs [GitHub Pro for environment secrets](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+   On GitHub Free, keep publishing disabled and upload approved ZIPs manually.
 3. In that environment add variables `CWS_PUBLISHER_ID` and
    `CWS_EXTENSION_ID`, and secrets `CWS_CLIENT_ID`,
    `CWS_CLIENT_SECRET`, and `CWS_REFRESH_TOKEN`.
