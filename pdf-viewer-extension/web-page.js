@@ -472,10 +472,8 @@
     dot.hidden = true;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const frames = reduced ? [{opacity:1},{opacity:0}] :
-      [[0,1],[.11,1],[.12,.12],[.24,.12],[.25,1],[.36,1],[.37,.12],
-        [.49,.12],[.5,1],[.61,1],[.62,.12],[.74,.12],[.75,1],[1,0]]
-        .map(([offset,opacity]) => ({offset,opacity}));
-    line.animate(frames,{delay:350,duration:1050,fill:'forwards'})
+      [1, .62, 1, .62, 1, .62, 1, 0].map(opacity => ({opacity,easing:'ease-in-out'}));
+    line.animate(frames,{delay:350,duration:2450,fill:'forwards'})
       .finished.then(() => line.remove()).catch(() => {});
   }
 

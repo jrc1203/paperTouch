@@ -646,6 +646,7 @@ function goToPage(pageNumber) {
   const bounded = Math.max(1, Math.min(records.size, Math.round(pageNumber)));
   const page = list.querySelector(`[data-page-number="${bounded}"]`);
   if (!page) return;
+  const previousSpread = Math.floor((currentPage - 1) / 2);
   currentPage = bounded;
   scheduleProgressSave();
   pageNumberInput.value = String(bounded);
@@ -654,6 +655,10 @@ function goToPage(pageNumber) {
     currentSheet = page.closest('.page-spread') || page;
     currentSheet.classList.add('current-sheet');
     list.scrollTo(0, 0);
+    if (presentationState && list.classList.contains('two-page')) {
+      const spread = Math.floor((bounded - 1) / 2);
+      updatePresentationToolbar(Math.sign(spread - previousSpread) * list.clientHeight);
+    }
   } else {
     page.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
   }
@@ -1134,10 +1139,8 @@ function endLaserStroke() {
   laserDot.hidden = true;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fade = line.animate(reducedMotion ? [{opacity: 1}, {opacity: 0}] :
-    [[0,1],[.11,1],[.12,.12],[.24,.12],[.25,1],[.36,1],[.37,.12],
-      [.49,.12],[.5,1],[.61,1],[.62,.12],[.74,.12],[.75,1],[1,0]]
-      .map(([offset, opacity]) => ({offset, opacity})), {
-    delay: 350, duration: 1050, fill: 'forwards',
+    [1, .62, 1, .62, 1, .62, 1, 0].map(opacity => ({opacity, easing: 'ease-in-out'})), {
+    delay: 350, duration: 2450, fill: 'forwards',
   });
   fade.finished.then(() => line.remove()).catch(() => {});
 }
