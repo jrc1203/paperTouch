@@ -105,10 +105,17 @@ export function paperWear(pageNumber) {
          <stop stop-color="#391b0e" stop-opacity=".88"/><stop offset=".45" stop-color="#91390d" stop-opacity=".5"/>
          <stop offset="1" stop-color="#d99a49" stop-opacity="0"/></radialGradient></defs>`
     : '';
-  const fold = roll() < .32
-    ? `<path d="M${cornerX} ${cornerY} l${right ? -6 : 6} 0
-        l${right ? 6 : -6} ${bottom ? -5 : 5} Z"
-        fill="#8d6d48" fill-opacity=".34" stroke="#8d6d48" stroke-opacity=".65" stroke-width=".18"/>`
+  const fold = roll() < .52
+    ? `<g transform="translate(${cornerX} ${cornerY}) scale(${right ? -1 : 1} ${bottom ? -1 : 1})">
+        <defs><linearGradient id="fold" x2="1" y2="1">
+          <stop stop-color="#faf0d8"/><stop offset=".62" stop-color="#d6b482"/>
+          <stop offset="1" stop-color="#936d47"/>
+        </linearGradient></defs>
+        <path d="M0 13 Q6 10 13 0L0 0Z" fill="#6d4931" opacity=".63"/>
+        <path d="M0 10 Q6 8 12 0 Q8 4 9 8 Q5 7 0 10Z" fill="url(#fold)"
+          stroke="#947253" stroke-width=".35"/>
+        <path d="M.75 9.6 Q6 7.4 11.3 .8" fill="none" stroke="#fff1ce" stroke-width=".34"/>
+      </g>`
     : '';
   return {marks: image(marks.join('')), nick: image(nick), burn: image(burn), fold: image(fold)};
 }

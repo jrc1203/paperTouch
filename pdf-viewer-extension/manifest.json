@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "paperTouch",
-  "version": "0.1.30",
+  "version": "0.1.31",
   "author": "Joydeep Roy Chowdhury",
   "description": "A locally rendered PDF viewer with lazy page rendering.",
   "minimum_chrome_version": "151",

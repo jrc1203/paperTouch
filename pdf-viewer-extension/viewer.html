@@ -44,6 +44,9 @@
         </button>
       </div>
       <div class="tool-group markup-tools" aria-label="Find and annotation tools">
+        <button id="presentation-spread" class="icon-button" type="button" aria-pressed="false" title="Two-page view" aria-label="Two-page view" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg>
+        </button>
         <button id="show-find" class="icon-button" type="button" title="Find in document" aria-label="Find in document" aria-controls="find-bar" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
         </button>
@@ -83,11 +86,11 @@
       </div>
     </header>
     <template id="annotation-panel-template"><section id="annotation-tools" hidden aria-label="Annotations">
-      <button class="icon-button" type="button" data-tool="highlight" aria-pressed="false" title="Highlighter" aria-label="Highlighter">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 9-9a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3l-9 9-4-4zm0 0-2 5 6-1M3 22h10"/></svg>
-      </button>
       <button class="icon-button" type="button" data-tool="pen" aria-pressed="false" title="Draw with pen" aria-label="Draw with pen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 2-7L16 3l5 5L11 18zM4 20l5-5m5-10 5 5"/><circle cx="9" cy="15" r="1"/></svg>
+      </button>
+      <button class="icon-button" type="button" data-tool="highlight" aria-pressed="false" title="Highlighter" aria-label="Highlighter">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 10-11a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L9 20H4zM7 12l5 5M3 22h9"/></svg>
       </button>
       <button class="icon-button" type="button" data-tool="note" aria-pressed="false" title="Place a note" aria-label="Place a note">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-7l-5 3v-3a3 3 0 0 1-1-3V8a3 3 0 0 1 3-3Z"/><path d="M8 10h8m-8 3h5"/></svg>
@@ -98,6 +101,10 @@
       <button id="annotation-export" class="icon-button" type="button" title="Save annotated PDF" aria-label="Save annotated PDF">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>
       </button>
+      <div id="annotation-erasers" class="annotation-picker" role="group" aria-label="Eraser mode" hidden>
+        <button type="button" data-erase="whole" aria-pressed="true">Whole mark</button>
+        <button type="button" data-erase="area" aria-pressed="false">Touched area</button>
+      </div>
       <div id="annotation-style" hidden>
         <button id="annotation-size-toggle" class="icon-button" type="button" title="Thickness"
             aria-label="Thickness" aria-controls="annotation-sizes" aria-expanded="false"><span aria-hidden="true"></span></button>

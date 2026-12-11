@@ -24,7 +24,7 @@ store package contains only the current paperTouch extension.
 2. Sign in to the [Chrome Web Store developer dashboard](https://chrome.google.com/webstore/devconsole)
    with the publisher account. Complete registration and account verification
    if prompted.
-3. Upload `dist/paperTouch-0.1.30.zip`. The ZIP has the manifest at its root.
+3. Upload the latest `dist/paperTouch-*.zip`. The ZIP has the manifest at its root.
 4. Add screenshots using a public or synthetic PDF. Publish `PRIVACY.md`
    at a publicly accessible URL and use that URL in the listing.
 5. Declare the single purpose and permission use accurately. Suggested
