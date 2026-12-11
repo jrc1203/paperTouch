@@ -646,16 +646,19 @@ function goToPage(pageNumber) {
   const bounded = Math.max(1, Math.min(records.size, Math.round(pageNumber)));
   const page = list.querySelector(`[data-page-number="${bounded}"]`);
   if (!page) return;
-  const previous = currentPage;
+  const previousSpread = Math.floor((currentPage - 1) / 2);
   currentPage = bounded;
   scheduleProgressSave();
   pageNumberInput.value = String(bounded);
   if (list.classList.contains('page-by-page')) {
     currentSheet?.classList.remove('current-sheet');
-    currentSheet = page;
-    page.classList.add('current-sheet');
+    currentSheet = page.closest('.page-spread') || page;
+    currentSheet.classList.add('current-sheet');
     list.scrollTo(0, 0);
-    if (previous !== bounded) updatePresentationToolbar(Math.sign(bounded - previous) * list.clientHeight);
+    if (presentationState && list.classList.contains('two-page')) {
+      const spread = Math.floor((bounded - 1) / 2);
+      updatePresentationToolbar(Math.sign(spread - previousSpread) * list.clientHeight);
+    }
   } else {
     page.scrollIntoView({behavior: 'instant', block: 'start', inline: 'nearest'});
   }
@@ -753,8 +756,17 @@ async function fitPage(widthOnly, usePointer = false, auto = false) {
 
 let wheelZoom = 0;
 let wheelFrame = 0;
+let pageWheelTime = -Infinity;
 document.addEventListener('wheel', event => {
   if (!event.ctrlKey && !event.metaKey) {
+    if (presentationState && list.classList.contains('page-by-page') &&
+        list.contains(event.target) && event.deltaY) {
+      event.preventDefault();
+      const now = performance.now();
+      const gap = now - pageWheelTime;
+      pageWheelTime = now;
+      if (gap > 160) turnBookPage(Math.sign(event.deltaY), false);
+    }
     return;
   }
   event.preventDefault();
@@ -806,17 +818,20 @@ bookButton.addEventListener('click', () => {
 });
 
 const continuousButton = document.querySelector('#presentation-continuous');
+const presentationSpread = document.querySelector('#presentation-spread');
 continuousButton.addEventListener('click', () => {
   continuousButton.setAttribute('aria-pressed',
       String(continuousButton.getAttribute('aria-pressed') !== 'true'));
+  setPresentationToolbarHidden(false);
   syncPaging();
+  fitPage(list.classList.contains('two-page') && !list.classList.contains('page-by-page')).catch(console.warn);
 });
 
 function syncPaging() {
-  const paged = !list.classList.contains('two-page') &&
-      (presentationState ? continuousButton.getAttribute('aria-pressed') !== 'true'
-        : bookButton.getAttribute('aria-pressed') === 'true');
+  const paged = presentationState ? continuousButton.getAttribute('aria-pressed') !== 'true'
+    : !list.classList.contains('two-page') && bookButton.getAttribute('aria-pressed') === 'true';
   list.classList.toggle('page-by-page', paged);
+  list.classList.toggle('presentation-continuous', Boolean(presentationState) && !paged);
   if (!paged) currentSheet?.classList.remove('current-sheet');
   if (records.size) goToPage(currentPage);
 }
@@ -866,15 +881,22 @@ function turnBookPage(direction, animate = true) {
   pageTurn.finished.catch(() => {}).then(() => mask.remove());
 }
 
-twoPageButton.addEventListener('click', () => {
+function toggleSpread() {
   const enabled = !list.classList.contains('two-page');
   setSpread(enabled);
-  if (enabled || fitMode) fitPage(enabled || fitMode === 'width').catch(console.warn);
-});
+  if (presentationState || enabled || fitMode) {
+    const widthOnly = presentationState ? enabled && !list.classList.contains('page-by-page')
+      : enabled || fitMode === 'width';
+    fitPage(widthOnly).catch(console.warn);
+  }
+}
+twoPageButton.addEventListener('click', toggleSpread);
+presentationSpread.addEventListener('click', toggleSpread);
 
 function setSpread(enabled) {
   twoPageButton.setAttribute('aria-pressed', String(enabled));
-  bookButton.hidden = enabled;
+  presentationSpread.setAttribute('aria-pressed', String(enabled));
+  bookButton.hidden = enabled || Boolean(presentationState);
   if (enabled) pageTurn?.cancel();
   list.classList.toggle('two-page', enabled);
   const selectedPage = currentPage;
@@ -975,8 +997,16 @@ function waitForDownload(id) {
 async function downloadDocument(data = originalBytes, name = fileName, saveAs = false) {
   if (!data) return false;
   const objectUrl = URL.createObjectURL(new Blob([data], {type: 'application/pdf'}));
+  const safeName = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'document.pdf';
+  // Reassert the source filename during Chrome's filename determination for blob downloads.
+  function nameBlob(item, suggest) {
+    if (item.url === objectUrl || item.finalUrl === objectUrl) {
+      suggest({filename: safeName, conflictAction: 'uniquify'});
+    }
+  }
+  const filenameEvent = chrome.downloads.onDeterminingFilename;
+  filenameEvent?.addListener(nameBlob);
   try {
-    const safeName = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'document.pdf';
     const options = {filename: safeName, conflictAction: 'uniquify', saveAs};
     try {
       const id = await chrome.downloads.download({url: objectUrl, ...options});
@@ -1011,6 +1041,7 @@ async function downloadDocument(data = originalBytes, name = fileName, saveAs = 
     console.error('PDF download failed', error);
     return false;
   } finally {
+    filenameEvent?.removeListener(nameBlob);
     setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
   }
 }
@@ -1089,6 +1120,8 @@ async function enterPresentation() {
   if (presentationState.spread) setSpread(false);
   else syncPaging();
   twoPageButton.hidden = true;
+  presentationSpread.hidden = false;
+  pageWheelTime = -Infinity;
   bookButton.hidden = true;
   fitPage(false).catch(console.warn);
 }
@@ -1103,10 +1136,11 @@ function endLaserStroke() {
   if (!laserStroke) return;
   const {line} = laserStroke;
   laserStroke = undefined;
+  laserDot.hidden = true;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fade = line.animate(reducedMotion ? [{opacity: 1}, {opacity: 0}] :
-    [{opacity: 1}, {opacity: .56, offset: .38}, {opacity: 1, offset: .65}, {opacity: 0}], {
-    delay: 2200, duration: 1150, fill: 'forwards',
+    [1, .62, 1, .62, 1, .62, 1, 0].map(opacity => ({opacity, easing: 'ease-in-out'})), {
+    delay: 350, duration: 2450, fill: 'forwards',
   });
   fade.finished.then(() => line.remove()).catch(() => {});
 }
@@ -1130,7 +1164,7 @@ list.addEventListener('pointerdown', event => {
   window.getSelection()?.removeAllRanges();
   list.setPointerCapture(event.pointerId);
   const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-  laserTrail.append(line);
+  laserTrail.replaceChildren(line);
   const points = line.points;
   const first = laserTrail.createSVGPoint();
   first.x = event.clientX;
@@ -1198,6 +1232,7 @@ document.addEventListener('fullscreenchange', () => {
     const previous = presentationState;
     presentationState = null;
     continuousButton.hidden = true;
+    presentationSpread.hidden = true;
     twoPageButton.hidden = false;
     bookButton.hidden = previous.spread;
     setLaser(false);
@@ -1244,6 +1279,11 @@ document.addEventListener('keydown', event => {
       (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
     event.preventDefault();
     turnBookPage(event.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
+  if (list.classList.contains('two-page') && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    event.preventDefault();
+    turnBookPage(event.key === 'ArrowDown' ? 1 : -1, false);
     return;
   }
   if ((event.key === ' ' && event.shiftKey) || event.key === 'PageUp' ||
@@ -1380,10 +1420,16 @@ function suggestedFilename(url, basename, title, disposition = '') {
       try { name = decodeURIComponent(encoded.trim()); } catch {}
     }
     name ||= /filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(disposition)?.slice(1).find(Boolean)?.trim();
-    const opaque = basename.length > 75 && !/\s/.test(basename);
-    name ||= !opaque && /\.pdf$/i.test(basename) ? basename : title || (!opaque ? basename : 'document');
+    const opaque = value => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\.pdf)?$/i.test(value) ||
+        (value.length > 75 && !/\s/.test(value));
+    if (!name || opaque(name)) {
+      name = !opaque(basename) && /\.pdf$/i.test(basename) ? basename
+        : title || (!opaque(basename) ? basename : 'document');
+    }
   }
-  const stem = Array.from(name.replace(/\.pdf$/i, '').trim()).slice(0, 110).join('');
+  // A server-supplied filename may include a path. Only keep its last component.
+  const leaf = name.split(/[\\/]/).pop();
+  const stem = leaf.replace(/\.pdf$/i, '').trim().slice(0, 240).replace(/[\uD800-\uDBFF]$/, '');
   return (stem || 'document') + '.pdf';
 }
 

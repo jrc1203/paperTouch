@@ -20,5 +20,18 @@ permission saves a PDF when you select Download or Save PDF and checks
 whether the download completed. Downloaded copies remain wherever you
 choose to save them.
 
+Webpage tools run only when you open the paperTouch toolbar popup on the
+active webpage. The `activeTab` and `scripting` permissions let the
+popup apply a reading mode or enable markup in that tab. Webpage warmth
+and grain preferences are stored locally. Pen, highlighter, and laser marks
+are kept in that page's memory and cleared on reload or navigation.
+**Save visible PNG** captures the current viewport with its annotations.
+**Save full-page PDF** scrolls the active webpage, captures its content,
+and combines the screenshots and annotations into a local PDF. Laser
+marks are only included if you select **Include laser marks** in the
+markup toolbar's Save menu. The extension
+does not send webpage captures or marks to the maintainer or to an
+analytics service.
+
 Questions or privacy reports can be sent to
 [jrc123official@gmail.com](mailto:jrc123official@gmail.com).

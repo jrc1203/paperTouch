@@ -16,6 +16,7 @@ const PALETTES = {
 };
 const PEN_WIDTHS = [1, 2, 3, 5, 8];
 const HIGHLIGHT_HEIGHTS = [.55, .8, 1, 1.25, 1.55];
+const FREE_HIGHLIGHT_WIDTHS = [4, 7, 10, 14, 18];
 
 // Store coordinates in the page's unrotated view, in fractions of the page.
 function rotatePoint([x, y], angle) {
@@ -23,6 +24,59 @@ function rotatePoint([x, y], angle) {
   if (angle === 180) return [1 - x, 1 - y];
   if (angle === 270) return [y, 1 - x];
   return [x, y];
+}
+
+// Return the part of the segment inside the eraser, as a range from 0 to 1.
+function segmentCut(start, end, box) {
+  let enter = 0;
+  let exit = 1;
+  for (let axis = 0; axis < 2; axis++) {
+    const delta = end[axis] - start[axis];
+    if (!delta) {
+      if (start[axis] < box[axis] || start[axis] > box[axis + 2]) return null;
+      continue;
+    }
+    const a = (box[axis] - start[axis]) / delta;
+    const b = (box[axis + 2] - start[axis]) / delta;
+    enter = Math.max(enter, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+    if (enter >= exit) return null;
+  }
+  return [enter, exit];
+}
+
+function erasePortion(mark, box) {
+  if (mark.kind === 'highlight') {
+    const xs = mark.points.map(([x]) => x);
+    const ys = mark.points.map(([, y]) => y);
+    const [l, t, r, b] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    const [x, y, right, bottom] = [Math.max(l, box[0]), Math.max(t, box[1]),
+      Math.min(r, box[2]), Math.min(b, box[3])];
+    if (x >= right || y >= bottom) return null;
+    return [[l, t, r, y], [l, bottom, r, b], [l, y, x, bottom], [right, y, r, bottom]]
+        .filter(([a, c, d, e]) => a < d && c < e)
+        .map(([a, c, d, e]) => ({...mark, points: [[a, c], [d, c], [d, e], [a, e]]}));
+  }
+  const pieces = [];
+  let piece = [mark.points[0]];
+  let changed = false;
+  for (let i = 1; i < mark.points.length; i++) {
+    const start = mark.points[i - 1];
+    const end = mark.points[i];
+    const cut = segmentCut(start, end, box);
+    if (!cut) {
+      if (!piece.length) piece.push(start);
+      piece.push(end);
+      continue;
+    }
+    changed = true;
+    const at = fraction => start.map((value, axis) => value + fraction * (end[axis] - value));
+    if (cut[0] > 0) piece.push(at(cut[0]));
+    if (piece.length > 1) pieces.push(piece);
+    piece = cut[1] < 1 ? [at(cut[1]), end] : [];
+  }
+  if (piece.length > 1) pieces.push(piece);
+  return changed ? pieces.map(points => ({...mark, points})) : null;
 }
 
 export function createAnnotations(list, panel, dialog, status) {
@@ -42,6 +96,10 @@ export function createAnnotations(list, panel, dialog, status) {
   const colorToggle = panel.querySelector('#annotation-color-toggle');
   const sizes = panel.querySelector('#annotation-sizes');
   const colors = panel.querySelector('#annotation-colors');
+  const erasers = panel.querySelector('#annotation-erasers');
+  const saveButton = panel.querySelector('#annotation-export');
+  const highlighter = panel.querySelector('[data-tool="highlight"]');
+  let eraserMode = 'whole';
   const brush = {highlight: {color: '#ffd442', size: 3}, pen: {color: '#e24542', size: 2}};
   let needsExport = false;
   let rememberDrafts = false;
@@ -53,6 +111,9 @@ export function createAnnotations(list, panel, dialog, status) {
 
   function setExportPending(pending) {
     needsExport = pending;
+    saveButton.toggleAttribute('data-unsaved', pending);
+    saveButton.title = pending ? 'Save PDF — unsaved changes' : 'Save annotated PDF';
+    saveButton.setAttribute('aria-label', saveButton.title);
     if (pending) window.addEventListener('beforeunload', warnBeforeLeaving);
     else window.removeEventListener('beforeunload', warnBeforeLeaving);
   }
@@ -100,23 +161,9 @@ export function createAnnotations(list, panel, dialog, status) {
       shape.setAttribute('points', points.map(([x, y]) => [x * 100, y * 100].join(',')).join(' '));
       if (mark.color) shape.style[mark.kind === 'pen' ? 'stroke' : 'fill'] = mark.color;
       if (mark.kind === 'pen' && mark.width) shape.style.strokeWidth = mark.width;
+      if (mark.freeHighlight) shape.style.opacity = '.38';
     }
-    function erase(event) {
-      if (mode !== 'delete') return;
-      event.preventDefault();
-      event.stopPropagation();
-      remember();
-      marks = marks.filter(other => other !== mark && (!mark.group || other.group !== mark.group));
-      save();
-    }
-    shape.addEventListener('click', erase);
     layer.append(shape);
-    if (mark.kind === 'pen') {
-      const hit = shape.cloneNode(false);
-      hit.classList.add('annotation-erase-target');
-      hit.addEventListener('click', erase);
-      layer.append(hit);
-    }
     return shape;
   }
 
@@ -177,6 +224,66 @@ export function createAnnotations(list, panel, dialog, status) {
     ], (360 - angle) % 360);
   }
 
+  function eraseGesture(layer, event, page, angle) {
+    const bounds = layer.getBoundingClientRect();
+    let previous = [event.clientX, event.clientY];
+    let changed = false;
+    const controller = new AbortController();
+    const options = {signal: controller.signal};
+
+    function eraseAt(x, y) {
+      const a = point(bounds, x - 6, y - 6, angle);
+      const b = point(bounds, x + 6, y + 6, angle);
+      const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]),
+        Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+      const hits = new Map();
+      const groups = new Set();
+      for (const mark of marks) {
+        if (mark.page !== page) continue;
+        let parts;
+        if (mark.kind === 'note') {
+          // Notes are atomic. Area mode leaves them intact.
+          if (eraserMode !== 'whole') continue;
+          const [nx, ny] = rotatePoint(mark.points[0], angle);
+          const left = Math.min(nx, .73);
+          const top = Math.min(ny, .87);
+          const px = (x - bounds.left) / bounds.width;
+          const py = (y - bounds.top) / bounds.height;
+          if (px >= left && px <= left + .27 && py >= top && py <= top + .13) parts = [];
+        } else {
+          parts = erasePortion(mark, box);
+        }
+        if (!parts) continue;
+        hits.set(mark, parts);
+        if (mark.group) groups.add(mark.group);
+      }
+      if (!hits.size) return;
+      if (!changed) remember();
+      changed = true;
+      marks = eraserMode === 'whole'
+        ? marks.filter(mark => !hits.has(mark) && !groups.has(mark.group))
+        : marks.flatMap(mark => hits.get(mark) ?? [mark]);
+    }
+
+    layer.setPointerCapture(event.pointerId);
+    eraseAt(...previous);
+    if (changed) refresh();
+    layer.addEventListener('pointermove', move => {
+      if (move.pointerId !== event.pointerId) return;
+      const dx = move.clientX - previous[0];
+      const dy = move.clientY - previous[1];
+      const steps = Math.ceil(Math.hypot(dx, dy) / 6);
+      const before = marks;
+      for (let i = 1; i <= steps; i++) eraseAt(previous[0] + dx * i / steps, previous[1] + dy * i / steps);
+      previous = [move.clientX, move.clientY];
+      if (marks !== before) refresh();
+    }, options);
+    layer.addEventListener('lostpointercapture', () => {
+      controller.abort();
+      if (changed) save();
+    }, {...options, once: true});
+  }
+
   function highlight() {
     const selection = window.getSelection();
     if (!selection?.rangeCount || selection.isCollapsed) {
@@ -225,6 +332,23 @@ export function createAnnotations(list, panel, dialog, status) {
     save();
   }
 
+  function updateHighlighter() {
+    const {color} = brush.highlight;
+    highlighter.style.setProperty('--highlight-color', color);
+    const icon = highlighter.querySelector('svg').cloneNode(true);
+    icon.setAttribute('xmlns', SVG);
+    icon.setAttribute('width', 24);
+    icon.setAttribute('height', 24);
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', '#252a30');
+    icon.setAttribute('stroke-width', '1.6');
+    icon.setAttribute('stroke-linejoin', 'round');
+    icon.querySelector('path').setAttribute('fill', color);
+    list.style.setProperty('--highlight-cursor',
+        `url("data:image/svg+xml,${encodeURIComponent(icon.outerHTML)}") 4 21, crosshair`);
+  }
+  updateHighlighter();
+
   function selectTool(next) {
     mode = next;
     list.dataset.annotationTool = mode;
@@ -270,6 +394,7 @@ export function createAnnotations(list, panel, dialog, status) {
       swatch.style.setProperty('--swatch', color);
       swatch.addEventListener('click', () => {
         brush[tool].color = color;
+        if (tool === 'highlight') updateHighlighter();
         colorToggle.style.setProperty('--swatch', color);
         for (const option of colors.children) option.setAttribute('aria-pressed', String(option === swatch));
         showPicker(null);
@@ -281,6 +406,7 @@ export function createAnnotations(list, panel, dialog, status) {
   function showPicker(picker) {
     sizes.hidden = picker !== sizes;
     colors.hidden = picker !== colors;
+    erasers.hidden = picker !== erasers;
     sizeToggle.setAttribute('aria-expanded', String(!sizes.hidden));
     colorToggle.setAttribute('aria-expanded', String(!colors.hidden));
   }
@@ -296,7 +422,23 @@ export function createAnnotations(list, panel, dialog, status) {
   });
   for (const button of panel.querySelectorAll('[data-tool]')) {
     button.addEventListener('click', () => {
+      if (button.dataset.tool === 'delete') {
+        if (mode !== 'delete') {
+          selectTool('delete');
+          showPicker(erasers);
+        } else {
+          showPicker(erasers.hidden ? erasers : null);
+        }
+        return;
+      }
       selectTool(button.dataset.tool === mode ? 'read' : button.dataset.tool);
+    });
+  }
+  for (const option of erasers.querySelectorAll('[data-erase]')) {
+    option.addEventListener('click', () => {
+      eraserMode = option.dataset.erase;
+      for (const button of erasers.children) button.setAttribute('aria-pressed', String(button === option));
+      showPicker(null);
     });
   }
   undo.addEventListener('click', () => {
@@ -313,6 +455,12 @@ export function createAnnotations(list, panel, dialog, status) {
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !dialog.open) selectTool('read');
+    if (panel.hidden || dialog.open || event.target.closest('input, textarea, [contenteditable]') ||
+        !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    (key === 'y' || event.shiftKey ? redo : undo).click();
   });
 
   return {
@@ -351,18 +499,26 @@ export function createAnnotations(list, panel, dialog, status) {
       page.append(layer);
       for (const mark of marks) if (mark.page === pageNumber) draw(layer, mark);
       layer.addEventListener('pointerdown', event => {
-        if ((mode !== 'pen' && mode !== 'note') || event.button !== 0 || event.target !== layer) return;
+        if (mode === 'delete' && event.button === 0) {
+          event.preventDefault();
+          eraseGesture(layer, event, pageNumber, angle);
+          return;
+        }
+        if (!['pen', 'note', 'highlight'].includes(mode) || event.button !== 0 || event.target !== layer) return;
         event.preventDefault();
+        if (mode === 'highlight') window.getSelection()?.removeAllRanges();
         const bounds = layer.getBoundingClientRect();
         const location = e => point(bounds, e.clientX, e.clientY, angle);
-        const mark = {kind: mode, page: pageNumber, points: [location(event)]};
+        const mark = {kind: mode === 'note' ? 'note' : 'pen', page: pageNumber, points: [location(event)]};
         if (mode === 'note') {
           selectTool('read');
           showNote(mark);
           return;
         }
-        mark.color = brush.pen.color;
-        mark.width = PEN_WIDTHS[brush.pen.size - 1];
+        mark.color = brush[mode].color;
+        mark.freeHighlight = mode === 'highlight';
+        mark.width = (mark.freeHighlight ? FREE_HIGHLIGHT_WIDTHS : PEN_WIDTHS)[brush[mode].size - 1];
+        mark.group = crypto.randomUUID();
         layer.setPointerCapture(event.pointerId);
         const preview = draw(layer, mark);
         const controller = new AbortController();

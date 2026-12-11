@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>paperTouch</title>
+<link rel="stylesheet" href="web-popup.css">
+<main>
+  <h1>paperTouch</h1>
+  <fieldset id="controls" disabled>
+    <legend>Webpage reading mode</legend>
+    <div class="modes">
+      <button type="button" data-mode="normal" aria-pressed="false">Normal</button>
+      <button type="button" data-mode="paper" aria-pressed="false">Paper</button>
+      <button type="button" data-mode="night" aria-pressed="false">Super Night</button>
+    </div>
+    <details id="paper-options">
+      <summary>Paper settings</summary>
+      <label for="tint">Warmth <output id="tint-value"></output></label>
+      <input id="tint" type="range" min="0" max="100" value="60">
+      <label for="grain">Grain <output id="grain-value"></output></label>
+      <input id="grain" type="range" min="0" max="100" value="20">
+    </details>
+    <label><input id="toolbar" type="checkbox"> Show markup toolbar</label>
+  </fieldset>
+  <p id="status" role="status"></p>
+</main>
+<script type="module" src="web-popup.js"></script>
+</html>

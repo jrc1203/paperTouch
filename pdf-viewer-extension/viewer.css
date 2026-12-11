@@ -136,13 +136,19 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 #pages.laser-active, #pages.laser-active * { cursor: none; user-select: none; }
 #pages.laser-active { touch-action: none; }
 #laser-trail { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; }
-#laser-trail polyline { fill: none; stroke: #ff173f; stroke-width: 4;
+#laser-trail polyline { fill: none; stroke: #ff3038; stroke-width: 2.5;
   stroke-linecap: round; stroke-linejoin: round;
-  filter: drop-shadow(0 0 2px #ff8ba5) drop-shadow(0 0 6px #ff204d); }
+  filter: drop-shadow(0 0 2px #ff3038) drop-shadow(0 0 5px #ff3038a0); }
 #laser-dot { position: fixed; z-index: 6; pointer-events: none; translate: -50% -50%;
-  width: 10px; height: 10px; border: 1px solid #ffcccc; border-radius: 50%;
-  background: #ff303a; box-shadow: 0 0 9px 3px #ff303aa8; }
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #ff3232; box-shadow: 0 0 0 2px #ff3838b0, 0 0 9px 3px #ff383870; }
 .presentation #pages { height: 100%; }
+.presentation #pages.presentation-continuous {
+  padding-block-start: var(--floating-toolbar-bottom, 58px);
+  scroll-padding-block-start: var(--floating-toolbar-bottom, 58px);
+}
+.presentation #pages.presentation-continuous.fit-single .page { scroll-margin-top: 0; }
+.presentation #pages.page-by-page > .current-sheet { margin-block: 0; }
 .presentation .page { margin-bottom: 0; }
 .print-output { display: none; }
 #print-range, #annotation-note-dialog {
@@ -236,7 +242,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 #annotation-colors { display: grid; grid-template-columns: repeat(5, 28px);
   gap: 9px; justify-items: center; }
 #annotation-size-toggle span, .annotation-preset span {
-  display: inline-block; width: 15px; height: calc(1px + var(--preset, 2) * 1px);
+  display: block; margin: auto; width: 13px; height: calc(1px + var(--preset, 2) * .85px);
   border-radius: 5px; background: currentColor; transform: rotate(-45deg);
 }
 #annotation-size-toggle[data-tool-preview="highlight"] span,
@@ -245,6 +251,8 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   display: inline-block; width: 17px; height: 17px; vertical-align: middle;
   background: var(--swatch); border: 1px solid #ffffff80; border-radius: 50%;
 }
+#annotation-erasers { display: flex; gap: 4px; white-space: nowrap; }
+#annotation-export[data-unsaved] { color: #ffc4cd; background: #682f40; }
 #annotation-tools button[aria-expanded="true"] { background: #49566a; }
 #annotation-tools .annotation-swatch {
   width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1px solid #ffffff70;
@@ -302,7 +310,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 }
 .paper-detail { position: absolute; inset: 0; background-size: 100% 100%; }
 .paper-burn { opacity: var(--paper-burn-opacity, .22); mix-blend-mode: multiply; }
-.paper-fold { opacity: var(--paper-fold-opacity, .28); mix-blend-mode: multiply; }
+.paper-fold { opacity: var(--paper-fold-opacity, 0); mix-blend-mode: multiply; }
 @media print { :root[data-reading-mode="paper"] .paper-wear { display: none; } }
 :root[data-reading-mode="night-paper"] .page { background-color: #777060; }
 :root[data-reading-mode="night-paper"] .page canvas {
@@ -361,19 +369,17 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 #pages[data-annotation-tool="note"] .annotation-layer {
   z-index: 4; pointer-events: auto; cursor: crosshair; touch-action: none;
 }
-#pages[data-annotation-tool="pen"] .annotation-layer,
-#pages[data-annotation-tool="highlight"] .textLayer span {
+#pages[data-annotation-tool="pen"] .annotation-layer {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 21l2-6L16 4q2-2 4 0t0 4L9 19z' fill='%23fff' stroke='%23252a30' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='m13 7 4 4' stroke='%23252a30' stroke-width='1.5'/%3E%3C/svg%3E") 3 21, crosshair;
 }
-#pages[data-annotation-tool="delete"] .annotation-layer { z-index: 4; pointer-events: auto; }
-#pages[data-annotation-tool="delete"] .annotation-layer > * {
-  pointer-events: visiblePainted;
-}
-.annotation-erase-target { display: none; }
-#pages[data-annotation-tool="delete"] .annotation-erase-target {
-  display: block; stroke: transparent !important; stroke-width: 14px !important;
-  pointer-events: stroke;
-}
+#pages[data-annotation-tool="highlight"] { cursor: var(--highlight-cursor); }
+#pages[data-annotation-tool="highlight"] .annotation-layer { pointer-events: auto; touch-action: none; }
+#pages[data-annotation-tool="highlight"] .textLayer { z-index: 3; pointer-events: none; }
+#pages[data-annotation-tool="highlight"] .textLayer span { pointer-events: auto; cursor: var(--highlight-cursor); }
+#pages[data-annotation-tool="highlight"] .pdf-link { pointer-events: none; }
+#annotation-tools .highlighter-body { fill: var(--highlight-color, #ffd442); stroke: #27292d; }
+#pages[data-annotation-tool="delete"] .annotation-layer { z-index: 4; pointer-events: auto; touch-action: none; }
+#pages[data-annotation-tool="delete"] .annotation-comment { pointer-events: none; }
 #pages[data-annotation-tool="delete"], #pages[data-annotation-tool="delete"] * {
   user-select: none;
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='m3 15 10-11q1-1 2 0l6 6q1 1 0 2l-8 8H7z' fill='%23f7d7e2' stroke='%23252a30' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpath d='m7 11 9 8' stroke='%23252a30' stroke-width='1.5'/%3E%3C/svg%3E") 2 10, crosshair;
@@ -384,8 +390,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   max-width: calc(100vw - 96px); border: 1px solid #657387; border-radius: 12px;
   background: #303947; color: white; box-shadow: 0 3px 14px #0006;
 }
-body:has(#annotation-tools:not([hidden])) #annotation-save { bottom: 68px; }
-body:has(.annotation-picker:not([hidden])) #annotation-save { left: 12px; translate: none; }
+body:has(#annotation-tools:not([hidden])) #annotation-save { display: none; }
 #save-annotated-pdf { background: #52698c; }
 @media print {
   .annotation-layer, #annotation-tools, #annotation-note-dialog, #annotation-save, #document-properties {

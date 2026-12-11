@@ -105,10 +105,24 @@ export function paperWear(pageNumber) {
          <stop stop-color="#391b0e" stop-opacity=".88"/><stop offset=".45" stop-color="#91390d" stop-opacity=".5"/>
          <stop offset="1" stop-color="#d99a49" stop-opacity="0"/></radialGradient></defs>`
     : '';
-  const fold = roll() < .32
-    ? `<path d="M${cornerX} ${cornerY} l${right ? -6 : 6} 0
-        l${right ? 6 : -6} ${bottom ? -5 : 5} Z"
-        fill="#8d6d48" fill-opacity=".34" stroke="#8d6d48" stroke-opacity=".65" stroke-width=".18"/>`
+  const fold = roll() < .52
+    ? `<g transform="translate(${cornerX} ${cornerY}) scale(${right ? -1 : 1} ${bottom ? -1 : 1})">
+        <defs>
+          <linearGradient id="crease" gradientUnits="userSpaceOnUse" x1="4" y1="3.5" x2="9" y2="8.5">
+            <stop stop-color="#aa8b64" stop-opacity="0"/>
+            <stop offset=".52" stop-color="#aa8b64" stop-opacity=".57"/>
+            <stop offset="1" stop-color="#aa8b64" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="8.5" y2="8">
+            <stop stop-color="#bfa784"/><stop offset=".6" stop-color="#e5d4b7"/>
+            <stop offset="1" stop-color="#f6eddc"/>
+          </linearGradient>
+        </defs>
+        <path d="M0 0H9L0 8Z" fill="#baa586" opacity=".33"/>
+        <path d="M0 8L9 0Q8 4 9 8Q4 8 0 10Z" fill="url(#crease)"/>
+        <path d="M0 8L9 0Q8 3.5 8.2 7.4Q4.2 7 0 8Z" fill="url(#fold)"/>
+        <path d="M.3 7.8L8.8 .25" fill="none" stroke="#b09a7b" stroke-width=".13"/>
+      </g>`
     : '';
   return {marks: image(marks.join('')), nick: image(nick), burn: image(burn), fold: image(fold)};
 }

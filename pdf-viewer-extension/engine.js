@@ -19,9 +19,11 @@ export class PdfJsEngine {
 
   async load(data, {url} = {}) {
     this.sourceUrl = url;
+    // PDF.js rejects file: as a link base. Keep it above for same-document navigation.
+    const docBaseUrl = pdfjs.createValidAbsoluteUrl(url)?.href;
     // PDF.js transfers its input to a worker. Keep the original for Download.
     this.loadingTask = pdfjs.getDocument({data: new Uint8Array(data.slice(0)),
-      docBaseUrl: url, enableXfa: false, maxImageSize: 40_000_000,
+      docBaseUrl, enableXfa: false, maxImageSize: 40_000_000,
       canvasMaxAreaInBytes: 96 * 1024 * 1024});
     this.document = await this.loadingTask.promise;
     return this.getMetadata();
@@ -58,8 +60,9 @@ export class PdfJsEngine {
             outlines: [[left, top, right, top, right, bottom, left, bottom]]});
         } else if (mark.kind === 'pen') {
           const lines = points.flatMap(([x, y]) => [NaN, NaN, NaN, NaN, x, y]);
-          const thickness = Math.max(.5, Math.min(8, Number(mark.width) || 2)) * .75;
+          const thickness = Math.max(.5, Math.min(mark.freeHighlight ? 18 : 8, Number(mark.width) || 2)) * .75;
           Object.assign(data, {annotationType: INK, color: markColor(mark.color, [226, 69, 66]), thickness,
+            opacity: mark.freeHighlight ? .38 : 1,
             rect: [rect[0] - thickness, rect[1] - thickness, rect[2] + thickness, rect[3] + thickness],
             paths: {points: [points.flat()], lines: [lines]}});
         } else if (mark.kind === 'note') {

@@ -1,0 +1,58 @@
+name: Chrome Web Store
+
+on:
+  push:
+    branches: [update-test]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: for file in pdf-viewer-extension/*.js; do node --input-type=module --check < "$file" || exit 1; done
+      - run: python3 scripts/package_extension.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paperTouch-test
+          path: dist/paperTouch-*.zip
+          if-no-files-found: error
+
+  publish:
+    if: >-
+      vars.CWS_PUBLISH_ENABLED == 'true' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.ref == 'update-test' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.merged_by.login == github.repository_owner
+    runs-on: ubuntu-latest
+    environment: chrome-web-store
+    concurrency:
+      group: paperTouch-chrome-web-store
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - run: for file in pdf-viewer-extension/*.js; do node --input-type=module --check < "$file" || exit 1; done
+      - id: package
+        run: echo "path=$(python3 scripts/package_extension.py)" >> "$GITHUB_OUTPUT"
+      - run: python3 scripts/publish_chrome_store.py "$PACKAGE"
+        env:
+          PACKAGE: ${{ steps.package.outputs.path }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ vars.CWS_EXTENSION_ID }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
