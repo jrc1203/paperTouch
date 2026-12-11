@@ -1281,6 +1281,11 @@ document.addEventListener('keydown', event => {
     turnBookPage(event.key === 'ArrowRight' ? 1 : -1);
     return;
   }
+  if (list.classList.contains('two-page') && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    event.preventDefault();
+    turnBookPage(event.key === 'ArrowDown' ? 1 : -1, false);
+    return;
+  }
   if ((event.key === ' ' && event.shiftKey) || event.key === 'PageUp' ||
       event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
     event.preventDefault();
