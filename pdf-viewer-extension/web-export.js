@@ -1,10 +1,37 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
 export function drawMarks(context, marks) {
-  context.lineCap = context.lineJoin = 'round';
+  context.lineJoin = 'round';
   for (const mark of marks) {
     const [[x, y]] = mark.points;
+    if (mark.tool === 'note') {
+      context.globalAlpha = 1;
+      context.font = '13px system-ui, sans-serif';
+      const lines = [];
+      for (const paragraph of mark.text.split('\n')) {
+        let line = '';
+        for (const char of paragraph) {
+          if (context.measureText(line + char).width > 182) {
+            lines.push(line);
+            line = '';
+          }
+          line += char;
+        }
+        lines.push(line);
+        if (lines.length >= 5) break;
+      }
+      const visible = lines.slice(0, 5);
+      const width = Math.max(24, ...visible.map(line => context.measureText(line).width + 14));
+      context.fillStyle = '#e8f2ff';
+      context.beginPath();
+      context.roundRect(x, y, width, visible.length * 16 + 12, 7);
+      context.fill();
+      context.fillStyle = '#122237';
+      visible.forEach((line, index) => context.fillText(line, x + 7, y + 17 + index * 16));
+      continue;
+    }
     context.globalAlpha = mark.opacity;
+    context.lineCap = mark.textLine ? 'butt' : 'round';
     context.strokeStyle = context.fillStyle = mark.color;
     context.lineWidth = mark.width;
     context.beginPath();

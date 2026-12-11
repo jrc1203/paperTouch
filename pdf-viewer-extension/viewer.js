@@ -1131,10 +1131,13 @@ function endLaserStroke() {
   if (!laserStroke) return;
   const {line} = laserStroke;
   laserStroke = undefined;
+  laserDot.hidden = true;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fade = line.animate(reducedMotion ? [{opacity: 1}, {opacity: 0}] :
-    [1, .38, 1, .38, 1, .38, 1, 0].map(opacity => ({opacity})), {
-    delay: 500, duration: 1200, fill: 'forwards',
+    [[0,1],[.11,1],[.12,.12],[.24,.12],[.25,1],[.36,1],[.37,.12],
+      [.49,.12],[.5,1],[.61,1],[.62,.12],[.74,.12],[.75,1],[1,0]]
+      .map(([offset, opacity]) => ({offset, opacity})), {
+    delay: 350, duration: 1050, fill: 'forwards',
   });
   fade.finished.then(() => line.remove()).catch(() => {});
 }
@@ -1158,7 +1161,7 @@ list.addEventListener('pointerdown', event => {
   window.getSelection()?.removeAllRanges();
   list.setPointerCapture(event.pointerId);
   const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-  laserTrail.append(line);
+  laserTrail.replaceChildren(line);
   const points = line.points;
   const first = laserTrail.createSVGPoint();
   first.x = event.clientX;
