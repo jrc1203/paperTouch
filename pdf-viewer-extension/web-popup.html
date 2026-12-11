@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>paperTouch</title>
+<link rel="stylesheet" href="web-popup.css">
+<main>
+  <h1>paperTouch</h1>
+  <fieldset id="controls" disabled>
+    <legend>Webpage reading mode</legend>
+    <div class="modes">
+      <button type="button" data-mode="normal" aria-pressed="false">Normal</button>
+      <button type="button" data-mode="paper" aria-pressed="false">Paper</button>
+      <button type="button" data-mode="night" aria-pressed="false">Super Night</button>
+    </div>
+    <label><input id="laser" type="checkbox"> Laser pointer</label>
+    <button id="save" type="button" disabled>Save visible area as PNG</button>
+  </fieldset>
+  <p id="status" role="status"></p>
+</main>
+<script type="module" src="web-popup.js"></script>
+</html>

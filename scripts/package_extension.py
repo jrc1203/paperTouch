@@ -9,6 +9,7 @@ EXTENSION = ROOT / "pdf-viewer-extension"
 FILES = (
     "manifest.json", "viewer.html", "viewer.css", "viewer.js", "engine.js",
     "annotations.js", "reading-modes.js", "reading-preferences.js", "smart-dark.js",
+    "web-popup.html", "web-popup.css", "web-popup.js", "web-page.js",
     "THIRD_PARTY_NOTICES.md", "vendor/pdfjs/LICENSE", "vendor/pdfjs/pdf.mjs",
     "vendor/pdfjs/pdf.worker.mjs",
 )

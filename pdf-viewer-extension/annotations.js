@@ -16,6 +16,7 @@ const PALETTES = {
 };
 const PEN_WIDTHS = [1, 2, 3, 5, 8];
 const HIGHLIGHT_HEIGHTS = [.55, .8, 1, 1.25, 1.55];
+const FREE_HIGHLIGHT_WIDTHS = [4, 7, 10, 14, 18];
 
 // Store coordinates in the page's unrotated view, in fractions of the page.
 function rotatePoint([x, y], angle) {
@@ -97,6 +98,7 @@ export function createAnnotations(list, panel, dialog, status) {
   const colors = panel.querySelector('#annotation-colors');
   const erasers = panel.querySelector('#annotation-erasers');
   const saveButton = panel.querySelector('#annotation-export');
+  const highlighter = panel.querySelector('[data-tool="highlight"]');
   let eraserMode = 'whole';
   const brush = {highlight: {color: '#ffd442', size: 3}, pen: {color: '#e24542', size: 2}};
   let needsExport = false;
@@ -159,6 +161,7 @@ export function createAnnotations(list, panel, dialog, status) {
       shape.setAttribute('points', points.map(([x, y]) => [x * 100, y * 100].join(',')).join(' '));
       if (mark.color) shape.style[mark.kind === 'pen' ? 'stroke' : 'fill'] = mark.color;
       if (mark.kind === 'pen' && mark.width) shape.style.strokeWidth = mark.width;
+      if (mark.freeHighlight) shape.style.opacity = '.38';
     }
     layer.append(shape);
     return shape;
@@ -329,6 +332,23 @@ export function createAnnotations(list, panel, dialog, status) {
     save();
   }
 
+  function updateHighlighter() {
+    const {color} = brush.highlight;
+    highlighter.style.setProperty('--highlight-color', color);
+    const icon = highlighter.querySelector('svg').cloneNode(true);
+    icon.setAttribute('xmlns', SVG);
+    icon.setAttribute('width', 24);
+    icon.setAttribute('height', 24);
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', '#252a30');
+    icon.setAttribute('stroke-width', '1.6');
+    icon.setAttribute('stroke-linejoin', 'round');
+    icon.querySelector('path').setAttribute('fill', color);
+    list.style.setProperty('--highlight-cursor',
+        `url("data:image/svg+xml,${encodeURIComponent(icon.outerHTML)}") 4 21, crosshair`);
+  }
+  updateHighlighter();
+
   function selectTool(next) {
     mode = next;
     list.dataset.annotationTool = mode;
@@ -374,6 +394,7 @@ export function createAnnotations(list, panel, dialog, status) {
       swatch.style.setProperty('--swatch', color);
       swatch.addEventListener('click', () => {
         brush[tool].color = color;
+        if (tool === 'highlight') updateHighlighter();
         colorToggle.style.setProperty('--swatch', color);
         for (const option of colors.children) option.setAttribute('aria-pressed', String(option === swatch));
         showPicker(null);
@@ -434,6 +455,12 @@ export function createAnnotations(list, panel, dialog, status) {
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !dialog.open) selectTool('read');
+    if (panel.hidden || dialog.open || event.target.closest('input, textarea, [contenteditable]') ||
+        !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    (key === 'y' || event.shiftKey ? redo : undo).click();
   });
 
   return {
@@ -477,18 +504,20 @@ export function createAnnotations(list, panel, dialog, status) {
           eraseGesture(layer, event, pageNumber, angle);
           return;
         }
-        if ((mode !== 'pen' && mode !== 'note') || event.button !== 0 || event.target !== layer) return;
+        if (!['pen', 'note', 'highlight'].includes(mode) || event.button !== 0 || event.target !== layer) return;
         event.preventDefault();
+        if (mode === 'highlight') window.getSelection()?.removeAllRanges();
         const bounds = layer.getBoundingClientRect();
         const location = e => point(bounds, e.clientX, e.clientY, angle);
-        const mark = {kind: mode, page: pageNumber, points: [location(event)]};
+        const mark = {kind: mode === 'note' ? 'note' : 'pen', page: pageNumber, points: [location(event)]};
         if (mode === 'note') {
           selectTool('read');
           showNote(mark);
           return;
         }
-        mark.color = brush.pen.color;
-        mark.width = PEN_WIDTHS[brush.pen.size - 1];
+        mark.color = brush[mode].color;
+        mark.freeHighlight = mode === 'highlight';
+        mark.width = (mark.freeHighlight ? FREE_HIGHLIGHT_WIDTHS : PEN_WIDTHS)[brush[mode].size - 1];
         mark.group = crypto.randomUUID();
         layer.setPointerCapture(event.pointerId);
         const preview = draw(layer, mark);

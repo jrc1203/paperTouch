@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "paperTouch",
-  "version": "0.1.31",
+  "version": "0.1.32",
   "author": "Joydeep Roy Chowdhury",
-  "description": "A locally rendered PDF viewer with lazy page rendering.",
+  "description": "Read and annotate PDFs, with reading modes and a laser pointer for webpages.",
   "minimum_chrome_version": "151",
   "icons": {
     "16": "icons/paperTouch-16.png",
@@ -11,7 +11,8 @@
     "48": "icons/paperTouch-48.png",
     "128": "icons/paperTouch-128.png"
   },
-  "permissions": ["downloads", "storage"],
+  "permissions": ["downloads", "storage", "activeTab", "scripting"],
+  "action": {"default_popup": "web-popup.html", "default_title": "paperTouch webpage controls"},
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
   },

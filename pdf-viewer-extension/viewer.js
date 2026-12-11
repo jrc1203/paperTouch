@@ -1133,8 +1133,8 @@ function endLaserStroke() {
   laserStroke = undefined;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fade = line.animate(reducedMotion ? [{opacity: 1}, {opacity: 0}] :
-    [{opacity: 1}, {opacity: .68, offset: .45}, {opacity: .84, offset: .64}, {opacity: 0}], {
-    delay: 1050, duration: 650, fill: 'forwards',
+    [1, .38, 1, .38, 1, .38, 1, 0].map(opacity => ({opacity})), {
+    delay: 500, duration: 1200, fill: 'forwards',
   });
   fade.finished.then(() => line.remove()).catch(() => {});
 }

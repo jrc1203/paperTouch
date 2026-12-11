@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: MIT | Author: JoyRC */
+:root { color-scheme: dark; font: 13px system-ui, sans-serif; }
+body { margin: 0; width: 288px; background: #21252b; color: #f1f1f1; }
+main { padding: 14px; }
+h1 { margin: 0 0 12px; font-size: 17px; }
+fieldset { border: 0; padding: 0; margin: 0; }
+legend { margin-bottom: 7px; color: #cbd1d9; padding: 0; }
+.modes { display: flex; gap: 4px; }
+.modes button { flex: 1; }
+button { border: 1px solid #4c5360; border-radius: 8px; background: #303640;
+  color: inherit; padding: 7px; font: inherit; }
+button[aria-pressed="true"] { background: #e9d9b5; color: #271e14; border-color: #e9d9b5; }
+button:disabled { opacity: .55; }
+label { display: flex; align-items: center; gap: 6px; margin: 10px 0; }
+#save { width: 100%; }
+#status { margin: 8px 0 0; font-size: 12px; color: #cbd1d9; }
+#status:empty { display: none; }

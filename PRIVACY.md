@@ -20,5 +20,14 @@ permission saves a PDF when you select Download or Save PDF and checks
 whether the download completed. Downloaded copies remain wherever you
 choose to save them.
 
+Webpage tools run only when you open the paperTouch toolbar popup on the
+active webpage. The `activeTab` and `scripting` permissions let the
+popup apply a reading mode or enable the laser in that tab. Laser strokes
+are kept temporarily in that page's memory and cleared on reload or
+navigation. Selecting **Save visible area as PNG** captures the visible
+webpage and adds the retained laser marks that fall within it. The
+screenshot and marks are processed locally and are not sent to the
+maintainer or to an analytics service.
+
 Questions or privacy reports can be sent to
 [jrc123official@gmail.com](mailto:jrc123official@gmail.com).

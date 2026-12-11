@@ -79,3 +79,10 @@ reading preferences and progress.
 
 See [architecture.md](architecture.md) for engine extension points and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for source and license details.
+## Webpage controls
+
+On a regular web page, open paperTouch from Chrome's **Extensions** menu.
+Choose **Paper** or **Super Night**, or turn on the laser and draw. Press
+**Esc** to turn off the laser. Reopen the popup and choose **Save visible area
+as PNG** to download the current viewport with its laser marks, including
+marks that have already faded. Reloading or navigating clears the marks.
