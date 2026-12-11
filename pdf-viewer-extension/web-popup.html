@@ -13,8 +13,18 @@
       <button type="button" data-mode="paper" aria-pressed="false">Paper</button>
       <button type="button" data-mode="night" aria-pressed="false">Super Night</button>
     </div>
-    <label><input id="laser" type="checkbox"> Laser pointer</label>
-    <button id="save" type="button" disabled>Save visible area as PNG</button>
+    <details id="paper-options">
+      <summary>Paper settings</summary>
+      <label for="tint">Warmth <output id="tint-value"></output></label>
+      <input id="tint" type="range" min="0" max="100" value="60">
+      <label for="grain">Grain <output id="grain-value"></output></label>
+      <input id="grain" type="range" min="0" max="100" value="20">
+    </details>
+    <label><input id="toolbar" type="checkbox"> Show markup toolbar</label>
+    <div class="exports">
+      <button id="save-png" type="button">Save visible PNG</button>
+      <button id="save-pdf" type="button">Save full-page PDF</button>
+    </div>
   </fieldset>
   <p id="status" role="status"></p>
 </main>

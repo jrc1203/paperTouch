@@ -310,7 +310,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 }
 .paper-detail { position: absolute; inset: 0; background-size: 100% 100%; }
 .paper-burn { opacity: var(--paper-burn-opacity, .22); mix-blend-mode: multiply; }
-.paper-fold { opacity: var(--paper-fold-opacity, .28); mix-blend-mode: multiply; }
+.paper-fold { opacity: var(--paper-fold-opacity, 0); mix-blend-mode: multiply; }
 @media print { :root[data-reading-mode="paper"] .paper-wear { display: none; } }
 :root[data-reading-mode="night-paper"] .page { background-color: #777060; }
 :root[data-reading-mode="night-paper"] .page canvas {

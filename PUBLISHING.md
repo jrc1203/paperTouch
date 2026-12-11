@@ -30,7 +30,7 @@ store package contains only the current paperTouch extension.
 5. Declare the single purpose and permission use accurately. Suggested
    purpose: “Read and mark up PDFs and webpages locally in Chrome.” Storage keeps
    preferences and optional PDF drafts. Downloads saves user-requested PDF copies
-   and annotated webpage screenshots. Active tab access and scripting enable the
+   and annotated webpage PNG or PDF exports. Active tab access and scripting enable the
    popup's webpage tools only after the user opens it on that tab.
 6. Review visibility and submit for store review.
 

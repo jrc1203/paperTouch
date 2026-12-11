@@ -81,8 +81,14 @@ See [architecture.md](architecture.md) for engine extension points and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for source and license details.
 ## Webpage controls
 
-On a regular web page, open paperTouch from Chrome's **Extensions** menu.
-Choose **Paper** or **Super Night**, or turn on the laser and draw. Press
-**Esc** to turn off the laser. Reopen the popup and choose **Save visible area
-as PNG** to download the current viewport with its laser marks, including
-marks that have already faded. Reloading or navigating clears the marks.
+On a regular webpage, open paperTouch from Chrome's **Extensions** menu.
+Choose **Paper** or **Super Night**. Under **Paper settings**, adjust warmth
+and grain. Turn on **Show markup toolbar** to use Laser, Pen, Highlighter,
+or Eraser. Press **Esc** to release the active tool.
+
+Use **Save visible PNG** for the viewport, or **Save full-page PDF** for the
+scrollable document. Keep the popup open during the capture. The PDF contains
+one image per captured section, including marks outside the original viewport.
+Fixed headers may repeat. Pages that change size while scrolling or exceed
+60 screens or 48 MB of images may need visible PNG captures instead. On-page
+marks are cleared on reload or navigation.

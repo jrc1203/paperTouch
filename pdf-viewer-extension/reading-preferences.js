@@ -16,7 +16,7 @@ export function initPaperSettings(panel) {
     {input: panel.querySelector('#paper-marks'), key: 'paperMarks', css: '--paper-marks-opacity', fallback: 50},
     {input: panel.querySelector('#paper-nicks'), key: 'paperNicks', css: '--paper-nicks-opacity', fallback: 80},
     {input: panel.querySelector('#paper-burn'), key: 'paperBurn', css: '--paper-burn-opacity', fallback: 22},
-    {input: panel.querySelector('#paper-fold'), key: 'paperFold', css: '--paper-fold-opacity', fallback: 28},
+    {input: panel.querySelector('#paper-fold'), key: 'paperFold', css: '--paper-fold-opacity', fallback: 0},
   ];
   const storage = chrome.storage.local;
   const resetControls = [];

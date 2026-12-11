@@ -22,12 +22,14 @@ choose to save them.
 
 Webpage tools run only when you open the paperTouch toolbar popup on the
 active webpage. The `activeTab` and `scripting` permissions let the
-popup apply a reading mode or enable the laser in that tab. Laser strokes
-are kept temporarily in that page's memory and cleared on reload or
-navigation. Selecting **Save visible area as PNG** captures the visible
-webpage and adds the retained laser marks that fall within it. The
-screenshot and marks are processed locally and are not sent to the
-maintainer or to an analytics service.
+popup apply a reading mode or enable markup in that tab. Webpage warmth
+and grain preferences are stored locally. Pen, highlighter, and laser marks
+are kept in that page's memory and cleared on reload or navigation.
+**Save visible PNG** captures the current viewport with its marks.
+**Save full-page PDF** scrolls the active webpage, captures its content,
+and combines the screenshots and marks into a local PDF. The extension
+does not send webpage captures or marks to the maintainer or to an
+analytics service.
 
 Questions or privacy reports can be sent to
 [jrc123official@gmail.com](mailto:jrc123official@gmail.com).
