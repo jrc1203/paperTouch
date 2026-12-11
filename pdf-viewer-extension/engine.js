@@ -19,9 +19,11 @@ export class PdfJsEngine {
 
   async load(data, {url} = {}) {
     this.sourceUrl = url;
+    // PDF.js rejects file: as a link base. Keep it above for same-document navigation.
+    const docBaseUrl = pdfjs.createValidAbsoluteUrl(url)?.href;
     // PDF.js transfers its input to a worker. Keep the original for Download.
     this.loadingTask = pdfjs.getDocument({data: new Uint8Array(data.slice(0)),
-      docBaseUrl: url, enableXfa: false, maxImageSize: 40_000_000,
+      docBaseUrl, enableXfa: false, maxImageSize: 40_000_000,
       canvasMaxAreaInBytes: 96 * 1024 * 1024});
     this.document = await this.loadingTask.promise;
     return this.getMetadata();

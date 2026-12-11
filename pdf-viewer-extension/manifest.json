@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "paperTouch",
-  "version": "0.1.34",
+  "version": "0.1.35",
   "author": "Joydeep Roy Chowdhury",
   "description": "Read and annotate PDFs, with reading modes and a laser pointer for webpages.",
   "minimum_chrome_version": "151",
