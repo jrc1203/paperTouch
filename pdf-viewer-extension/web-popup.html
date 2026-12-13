@@ -2,10 +2,10 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ρaperΤouch</title>
+<title>ρaperτouch</title>
 <link rel="stylesheet" href="web-popup.css">
 <main>
-  <header class="desk-header"><h1>ρaperΤouch</h1><span id="site-name"></span></header>
+  <header class="desk-header"><h1>ρaper<span class="wordmark-tau">τ</span>ouch</h1><span id="site-name"></span></header>
   <fieldset id="controls" disabled>
     <legend>Webpage reading mode</legend>
     <div class="modes">
@@ -14,7 +14,7 @@
       <button type="button" data-mode="night" aria-pressed="false"><span aria-hidden="true">✦</span>Super Night</button>
       <button type="button" data-mode="dark" aria-pressed="false"><span aria-hidden="true">☾</span>Dark</button>
     </div>
-    <nav class="desk-tabs" aria-label="Popup settings">
+    <nav class="desk-tabs" aria-label="Dark settings" hidden>
       <button type="button" data-panel="filter" aria-controls="filter" aria-pressed="true">Filter</button>
       <button type="button" data-panel="more" aria-controls="more" aria-pressed="false">More</button>
     </nav>
@@ -33,12 +33,14 @@
       <input id="dark-sepia" data-dark="sepia" type="range" min="0" max="100">
       <label for="dark-grayscale">Grayscale <output></output></label>
       <input id="dark-grayscale" data-dark="grayscale" type="range" min="0" max="100">
+      <button id="dark-reset" type="button">Reset Dark to defaults</button>
     </section>
     <section id="paper-options" aria-label="Paper settings" hidden>
       <label for="tint">Warmth <output id="tint-value"></output></label>
       <input id="tint" type="range" min="0" max="100" value="60">
       <label for="grain">Grain <output id="grain-value"></output></label>
       <input id="grain" type="range" min="0" max="100" value="20">
+      <button id="paper-reset" type="button">Reset Paper to defaults</button>
     </section>
     </div>
     <div id="more" hidden>
@@ -66,10 +68,9 @@
       <label class="check"><input data-dark="followSystem" type="checkbox"> Follow system dark mode</label>
       <label class="check"><input id="dark-custom-site" type="checkbox"> Customize this site only</label>
       <label class="check"><input id="dark-auto-site" type="checkbox"> Apply automatically on this site</label>
-      <button id="dark-reset" type="button">Reset dark settings</button>
       </details>
     </div>
-    <label><input id="toolbar" type="checkbox"> Show markup toolbar</label>
+    <button id="toolbar" class="markup-toggle" type="button" aria-pressed="false">Show markup toolbar</button>
   </fieldset>
   <p id="status" role="status"></p>
 </main>

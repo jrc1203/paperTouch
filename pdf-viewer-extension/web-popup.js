@@ -13,7 +13,7 @@ const appearanceButtons = [...darkPanel.querySelectorAll('[data-appearance]')];
 const appearance = darkPanel.querySelector('[data-dark="mode"]');
 const customSite = document.querySelector('#dark-custom-site');
 const autoSite = document.querySelector('#dark-auto-site');
-const webScripts = ['vendor/darkreader/darkreader.js','web-dark.js','web-page.js','web-dark-auto.js'];
+const webScripts = chrome.runtime.getManifest().content_scripts[0].js;
 let site;
 let dark;
 let webDarkGlobal;
@@ -45,7 +45,6 @@ for (const input of controls.querySelectorAll('input[type="range"]')) {
     return button;
   });
   label.before(row);
-  input.hidden = true;
   track.append(input, label);
   row.append(steps[0], track, steps[1], output);
   adjustments.set(input, {output, steps});
@@ -74,8 +73,17 @@ async function pageCommand(command, value = null) {
 
 function showState(state) {
   for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
-  toolbar.checked = state.toolbar;
+  toolbar.setAttribute('aria-pressed', String(state.toolbar));
+  toolbar.textContent = state.toolbar ? 'Hide markup toolbar' : 'Show markup toolbar';
   darkPanel.hidden = state.mode !== 'dark';
+  document.querySelector('.desk-tabs').hidden = state.mode !== 'dark';
+  if (state.mode !== 'dark') {
+    document.querySelector('#filter').hidden = false;
+    document.querySelector('#more').hidden = true;
+    for (const button of document.querySelectorAll('[data-panel]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.panel === 'filter'));
+    }
+  }
   document.querySelector('#paper-options').hidden = state.mode !== 'paper';
   if (state.dark) {
     dark = state.dark;
@@ -103,6 +111,7 @@ function showState(state) {
 function showAdjustment(input) {
   const {output, steps} = adjustments.get(input);
   const min = Number(input.min), max = Number(input.max), value = input.valueAsNumber;
+  input.style.setProperty('--level', `${100 * (value - min) / (max - min)}%`);
   const key = input.dataset.dark;
   if (key === 'brightness' || key === 'contrast') {
     const offset = value - 100;
@@ -223,15 +232,15 @@ document.querySelector('#dark-reset').addEventListener('click', () => run(async 
   const state = await pageCommand('dark-settings',null);
   await saveDark(state.dark);
 }));
-toolbar.addEventListener('change', () => run(async () => {
-  const enabled = toolbar.checked;
-  try {
-    if (enabled) await initializeMarkup();
-    showState(await pageCommand('toolbar', enabled));
-  } catch (error) {
-    toolbar.checked = !enabled;
-    throw error;
-  }
+toolbar.addEventListener('click', () => run(async () => {
+  const enabled = toolbar.getAttribute('aria-pressed') !== 'true';
+  if (enabled) await initializeMarkup();
+  showState(await pageCommand('toolbar', enabled));
+}));
+document.querySelector('#paper-reset').addEventListener('click', () => run(async () => {
+  const state = await pageCommand('paper', null);
+  await chrome.storage.local.set({webPaper:state.paper});
+  showState(state);
 }));
 for (const input of paperInputs) {
   input.addEventListener('change', () => run(async () => {

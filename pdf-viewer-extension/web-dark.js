@@ -22,20 +22,63 @@
   let followingSystem = false;
   let enabled = false;
   let appliedTheme;
+  let fixesKey;
+  let cachedFixes;
+
+  function matchesPattern(pattern, url) {
+    if (pattern === '*') return true;
+    if (pattern.startsWith('/') && pattern.endsWith('/')) {
+      try { return new RegExp(pattern.slice(1,-1)).test(url.href); }
+      catch { return false; }
+    }
+    const exactHost = pattern.startsWith('^');
+    const exactPath = pattern.endsWith('$');
+    const parts = pattern.replace(/^\^|\$$/g,'').match(/^(?:(https?):\/\/)?([^/]+)(\/.*)?$/i);
+    if (!parts) return false;
+    const [, protocol, host, path] = parts;
+    if (protocol && url.protocol !== protocol.toLowerCase() + ':') return false;
+    const escape = value => value.replace(/[.+?^${}()|[\]\\]/g,'\\$&');
+    const hostPattern = host.split('*').map(escape).join('[^.]*');
+    const hostname = host.includes(':') ? url.host : url.hostname;
+    if (!new RegExp(`^${exactHost ? '' : '(?:[^.]+\\.)*'}${hostPattern}$`,'i').test(hostname)) return false;
+    if (!path) return !exactPath || url.pathname === '/';
+    const pathPattern = path.split('*').map(escape).join('.*');
+    return new RegExp(`^${pathPattern}${exactPath ? '$' : '(?:/|$)'}`).test(url.pathname);
+  }
 
   function siteFixes(mode) {
+    const key = location.href + '\n' + mode;
+    if (key === fixesKey) return cachedFixes;
     const fixes = {disableStyleSheetsProxy:true, disableCustomElementRegistryProxy:true};
+    const [common, ...entries] = globalThis.paperTouchUpstreamFixes ?? [];
+    const url = new URL(location.href);
+    let selected;
+    let specificity = 0;
+    for (const entry of entries) {
+      for (const pattern of entry.urls) {
+        if (pattern.length > specificity && matchesPattern(pattern,url)) {
+          selected = entry;
+          specificity = pattern.length;
+        }
+      }
+    }
+    for (const key of ['invert','ignoreInlineStyle','ignoreImageAnalysis','ignoreCSSUrl']) {
+      fixes[key] = [...new Set([...(common?.[key] ?? []), ...(selected?.[key] ?? [])])];
+    }
+    fixes.css = [common?.css, selected?.css].filter(Boolean).join('\n');
     const host = location.hostname;
     if (host === 'wikipedia.org' || host.endsWith('.wikipedia.org')) {
-      fixes.invert = ['.mw-logo-wordmark', '.mw-logo-tagline', '.skin-invert img',
+      fixes.invert.push(
         'img[resource$="X_(formerly_Twitter)_logo_late_2025.svg"]',
-        'img[src*="X_%28formerly_Twitter%29_logo_late_2025.svg"]'];
+        'img[src*="X_%28formerly_Twitter%29_logo_late_2025.svg"]');
     }
     if (mode === 1 && /^(?:www\.)?google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(host)) {
       // Transparent artwork in the image preview needs a light backing.
-      fixes.css = 'img.iPVvYb { background-color: #f5f5f5 !important; }';
+      fixes.css += '\nimg.iPVvYb { background-color: #f5f5f5 !important; }';
     }
-    return fixes;
+    fixesKey = key;
+    cachedFixes = fixes;
+    return cachedFixes;
   }
 
   function sanitize(input) {
@@ -61,7 +104,7 @@
     apply(settings) {
       if (!reader) throw new Error('The bundled dark theme engine could not load.');
       const sanitized = sanitize(settings);
-      const fingerprint = JSON.stringify(sanitized);
+      const fingerprint = location.href + JSON.stringify(sanitized);
       if (enabled && appliedTheme === fingerprint) return;
       const {followSystem,...theme} = sanitized;
       const fixes = siteFixes(theme.mode);

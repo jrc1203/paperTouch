@@ -352,7 +352,7 @@
                     })
                 );
             } catch (error) {
-                console.error(error);
+                logWarn(error);
                 messageListeners.forEach((cb) =>
                     cb({
                         type: MessageTypeBGtoCS.FETCH_RESPONSE,
@@ -8594,7 +8594,7 @@
             fixes && fixes.disableCustomElementRegistryProxy
         );
         document.dispatchEvent(new CustomEvent("__darkreader__cleanUp"));
-        {
+        if (enableStyleSheetsProxy || enableCustomElementRegistryProxy) {
             const proxyScript = createOrUpdateScript("darkreader--proxy");
             proxyScript.append(
                 `(${injectProxy})(${enableStyleSheetsProxy}, ${enableCustomElementRegistryProxy})`

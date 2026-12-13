@@ -39,9 +39,17 @@ details .check { justify-content: flex-start; }
 .adjustment button { height: 30px; padding: 0; font-size: 20px; line-height: 1; }
 .desk-tabs { display: flex; gap: 6px; margin: 11px 0 8px; }
 .desk-tabs button { min-width: 76px; }
-.adjustment-track { display: grid; place-items: center; min-width: 0; height: 28px;
-  border: 1px solid var(--edge); border-radius: 13px; background: var(--accent); }
-.adjustment-track label { margin: 0; font-weight: 500; }
+.adjustment-track { position: relative; min-width: 0; height: 30px; }
+.adjustment-track label { position: absolute; inset: 0; display: grid; place-items: center;
+  pointer-events: none; margin: 0; font-weight: 500; }
+.adjustment-track input {
+  appearance: none; box-sizing: border-box; width: 100%; height: 100%; margin: 0;
+  border: 1px solid var(--edge); border-radius: 13px; cursor: ew-resize;
+  background: linear-gradient(to right, #e4cdb1 var(--level, 0%), var(--accent) var(--level, 0%));
+}
+.adjustment-track input::-webkit-slider-thumb { appearance: none; width: 2px; height: 28px; background: transparent; }
+.markup-toggle { display: block; width: 100%; margin-top: 10px; min-height: 38px; }
+.wordmark-tau { font-size: 1.23em; line-height: .85; }
 .adjustment output { grid-column: 2; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 #more select { max-width: 145px; }
 #more input[type="text"] { box-sizing: border-box; width: 120px; }

@@ -23,9 +23,13 @@ and adapted text layer rules are noted above.
 
 ## Dark Reader
 
-The webpage dynamic theme uses the unmodified `darkreader.js` API bundle
+The webpage dynamic theme uses the `darkreader.js` API bundle
 from [Dark Reader 4.9.135](https://www.npmjs.com/package/darkreader/v/4.9.135).
 The upstream project is [darkreader/darkreader](https://github.com/darkreader/darkreader).
 Copyright © 2026 Dark Reader Ltd. See the bundled [MIT license](vendor/darkreader/LICENSE).
-The Wikipedia compatibility rules include selectors from the upstream
-[dynamic theme fixes](https://github.com/darkreader/darkreader/blob/main/src/config/dynamic-theme-fixes.config).
+The bundle includes two integration changes. It skips inserting the inline
+proxy when both proxy options are disabled, and routes resource-fetch failures
+through Dark Reader's diagnostic logger while preserving its error response.
+The full [Dynamic theme fixes config](https://github.com/darkreader/darkreader/blob/02973dedcf19484fcf64d1760c115113ed59b122/src/config/dynamic-theme-fixes.config)
+is bundled as `vendor/darkreader/site-fixes.js`. Its header records the exact
+source revision, and `scripts/update-dark-reader-fixes.py` regenerates it.

@@ -90,7 +90,8 @@
   let tool = '';
   let mode = 'normal';
   let toolbar = false;
-  let paper = {tint:60, grain:20};
+  const paperDefaults = {tint:60, grain:20};
+  let paper = {...paperDefaults};
   let dark = globalThis.paperTouchDark?.defaults;
   let manualMode = false;
   let capture;
@@ -563,6 +564,7 @@
       manualMode = true;
     }
     if (command === 'paper') {
+      if (value === null) paper = {...paperDefaults};
       for (const key of ['tint', 'grain']) {
         if (Number.isFinite(value?.[key])) paper[key] = Math.max(0, Math.min(100, value[key]));
       }
