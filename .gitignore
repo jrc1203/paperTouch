@@ -1,5 +1,6 @@
 .research/
 AGENTS.md
+/coversation-md-files/
 dist/
 *.zip
 *.crx

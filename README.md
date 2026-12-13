@@ -21,7 +21,8 @@ Open a regular webpage and click **paperTouch** in Chrome’s toolbar.
 
 - **Paper** adds adjustable warmth and grain. **Super Night** darkens the page.
 - **Dark** uses Dark Reader’s dynamic theming engine. Expand **Dark settings** for brightness, contrast, sepia, grayscale, dark or light appearance, colors, font, and system appearance.
-- **Customize this site only** saves a separate set of controls for the current site. **Apply automatically on this site** asks Chrome for access to that site so Dark can apply on later visits.
+- Dark follows the system appearance on regular webpages. A mode chosen from the popup applies to the current page until you navigate.
+- **Customize this site only** saves a separate set of controls. **Apply automatically on this site** remembers Dark for that site. Use **Follow system dark mode** if you want the site to stay light when the system is light.
 - **Show markup toolbar** opens the pen, highlighter, note, eraser, and laser. Use the tray’s **Save** menu for a visible PNG or full-page PDF.
 
 ## 🔄 Update on any computer
@@ -30,4 +31,10 @@ Download the latest **`main`** source from GitHub, or run `git pull --ff-only` i
 
 ## Credits
 
-Created by **Joydeep Roy Chowdhury (JoyRC)**. See the [privacy policy](PRIVACY.md) and [third-party notices](pdf-viewer-extension/THIRD_PARTY_NOTICES.md).
+Created by **Joydeep Roy Chowdhury (JoyRC)**.
+
+- [Mozilla PDF.js](https://github.com/mozilla/pdf.js) renders PDFs and their text layer.
+- [Dark Reader](https://github.com/darkreader/darkreader) powers the dynamic webpage theme.
+- [Chromium](https://github.com/chromium/chromium) served as a reference for PDF viewer behavior and layout.
+
+See the [third-party notices](pdf-viewer-extension/THIRD_PARTY_NOTICES.md) for versions and licenses.

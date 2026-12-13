@@ -5,6 +5,13 @@ import {drawMarks, imagePdf} from './web-export.js';
 let exporting = false;
 let lastCapture = -Infinity;
 
+chrome.runtime.onInstalled.addListener(async () => {
+  // Version 0.1.38 registered a separate script for each opted-in site.
+  const scripts = await chrome.scripting.getRegisteredContentScripts();
+  const ids = scripts.map(script => script.id).filter(id => id.startsWith('paperTouch-dark-'));
+  if (ids.length) await chrome.scripting.unregisterContentScripts({ids});
+});
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message?.type !== 'paperTouch-web-export' || sender.id !== chrome.runtime.id ||
       sender.frameId !== 0 || !sender.tab || !/^https?:\/\//.test(sender.url ?? '') ||

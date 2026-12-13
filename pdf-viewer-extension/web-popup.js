@@ -11,9 +11,8 @@ const darkPanel = document.querySelector('#dark-options');
 const darkInputs = [...darkPanel.querySelectorAll('[data-dark]')];
 const customSite = document.querySelector('#dark-custom-site');
 const autoSite = document.querySelector('#dark-auto-site');
-const webScripts = ['vendor/darkreader/darkreader.js','web-dark.js','web-page.js'];
+const webScripts = ['vendor/darkreader/darkreader.js','web-dark.js','web-page.js','web-dark-auto.js'];
 let site;
-let sitePattern;
 let dark;
 let webDarkGlobal;
 let webDarkSites = {};
@@ -95,7 +94,6 @@ try {
   const url = new URL(tab.url);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Open a regular webpage to use these controls.');
   site = url.protocol + '//' + url.hostname;
-  sitePattern = site + '/*';
   const [{result:initialized}] = await chrome.scripting.executeScript({
     target:{tabId:tab.id}, func:() => typeof globalThis.paperTouchPage === 'function',
   });
@@ -109,10 +107,6 @@ try {
   });
   const stored = await chrome.storage.local.get(['webPaper','webDarkGlobal','webDarkSites']);
   ({webDarkGlobal, webDarkSites = {}} = stored);
-  if (webDarkSites[site]?.automatic && !await chrome.permissions.contains({origins:[sitePattern]})) {
-    webDarkSites[site].automatic = false;
-    await chrome.storage.local.set({webDarkSites});
-  }
   await pageCommand('dark-settings', siteSettings() ?? webDarkGlobal);
   showState(await pageCommand('paper', stored.webPaper));
   controls.disabled = false;
@@ -150,29 +144,10 @@ customSite.addEventListener('change', () => run(async () => {
     showState(await pageCommand('dark-settings',webDarkGlobal));
   }
 }));
-autoSite.addEventListener('change', () => {
-  const automatic = autoSite.checked;
-  // Request the current site's permission directly from this click.
-  const permission = automatic ? chrome.permissions.request({origins:[sitePattern]}) : Promise.resolve(true);
-  run(async () => {
-    try {
-      if (!await permission) throw new Error('Automatic theming needs access to this site.');
-      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(site)));
-      const id = 'paperTouch-dark-' + [...hash].map(byte => byte.toString(16).padStart(2,'0')).join('');
-      const existing = await chrome.scripting.getRegisteredContentScripts({ids:[id]});
-      if (automatic && !existing.length) {
-        await chrome.scripting.registerContentScripts([{id,matches:[sitePattern],
-          js:[...webScripts,'web-dark-auto.js'],runAt:'document_idle'}]);
-      }
-      if (!automatic && existing.length) await chrome.scripting.unregisterContentScripts({ids:[id]});
-      webDarkSites[site] = {...webDarkSites[site],automatic};
-      await chrome.storage.local.set({webDarkSites});
-      if (!automatic) await chrome.permissions.remove({origins:[sitePattern]});
-    } finally {
-      autoSite.checked = Boolean(webDarkSites[site]?.automatic);
-    }
-  });
-});
+autoSite.addEventListener('change', () => run(async () => {
+  webDarkSites[site] = {...webDarkSites[site], automatic:autoSite.checked};
+  await chrome.storage.local.set({webDarkSites});
+}));
 document.querySelector('#dark-reset').addEventListener('click', () => run(async () => {
   const state = await pageCommand('dark-settings',null);
   await saveDark(state.dark);

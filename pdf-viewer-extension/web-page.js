@@ -92,6 +92,7 @@
   let toolbar = false;
   let paper = {tint:60, grain:20};
   let dark = globalThis.paperTouchDark?.defaults;
+  let manualMode = false;
   let capture;
   let captureTimer;
   let tray;
@@ -553,7 +554,14 @@
       dark = globalThis.paperTouchDark.sanitize(value);
       if (mode === 'dark') globalThis.paperTouchDark.apply(dark);
     }
-    if (command === 'mode' && ['normal','paper','night','dark'].includes(value)) setMode(value);
+    if (command === 'system-mode' && !manualMode) {
+      dark = globalThis.paperTouchDark.sanitize(value.settings);
+      setMode(value.dark ? 'dark' : 'normal');
+    }
+    if (command === 'mode' && ['normal','paper','night','dark'].includes(value)) {
+      setMode(value);
+      manualMode = true;
+    }
     if (command === 'paper') {
       for (const key of ['tint', 'grain']) {
         if (Number.isFinite(value?.[key])) paper[key] = Math.max(0, Math.min(100, value[key]));
