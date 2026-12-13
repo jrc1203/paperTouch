@@ -8,7 +8,7 @@ const paperInputs = ['tint','grain'].map(name => document.getElementById(name));
 const status = document.querySelector('#status');
 const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
 const darkPanel = document.querySelector('#dark-options');
-const darkInputs = [...darkPanel.querySelectorAll('[data-dark]')];
+const darkInputs = [...controls.querySelectorAll('[data-dark]')];
 const appearanceButtons = [...darkPanel.querySelectorAll('[data-appearance]')];
 const appearance = darkPanel.querySelector('[data-dark="mode"]');
 const customSite = document.querySelector('#dark-custom-site');
@@ -23,6 +23,7 @@ const adjustments = new Map();
 for (const input of controls.querySelectorAll('input[type="range"]')) {
   const label = input.labels[0];
   const output = label.querySelector('output');
+  output.id ||= `${input.id}-value`;
   output.setAttribute('for', input.id);
   const row = document.createElement('div');
   row.className = 'adjustment';
@@ -34,6 +35,7 @@ for (const input of controls.querySelectorAll('input[type="range"]')) {
     button.type = 'button';
     button.textContent = direction < 0 ? '‹' : '›';
     button.setAttribute('aria-label', `${direction < 0 ? 'Decrease' : 'Increase'} ${name}`);
+    button.setAttribute('aria-describedby', output.id);
     button.addEventListener('click', () => {
       if (direction < 0) input.stepDown();
       else input.stepUp();
@@ -43,6 +45,7 @@ for (const input of controls.querySelectorAll('input[type="range"]')) {
     return button;
   });
   label.before(row);
+  input.hidden = true;
   track.append(input, label);
   row.append(steps[0], track, steps[1], output);
   adjustments.set(input, {output, steps});
@@ -73,6 +76,7 @@ function showState(state) {
   for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
   toolbar.checked = state.toolbar;
   darkPanel.hidden = state.mode !== 'dark';
+  document.querySelector('#paper-options').hidden = state.mode !== 'paper';
   if (state.dark) {
     dark = state.dark;
     for (const input of darkInputs) {
@@ -84,7 +88,7 @@ function showState(state) {
     for (const button of appearanceButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.appearance === appearance.value));
     }
-    for (const label of darkPanel.querySelectorAll('[data-scheme]')) {
+    for (const label of controls.querySelectorAll('[data-scheme]')) {
       label.hidden = label.dataset.scheme !== (dark.mode === 1 ? 'dark' : 'light');
     }
     customSite.checked = Boolean(siteSettings());
@@ -99,7 +103,6 @@ function showState(state) {
 function showAdjustment(input) {
   const {output, steps} = adjustments.get(input);
   const min = Number(input.min), max = Number(input.max), value = input.valueAsNumber;
-  input.style.setProperty('--level', `${100 * (value - min) / (max - min)}%`);
   const key = input.dataset.dark;
   if (key === 'brightness' || key === 'contrast') {
     const offset = value - 100;
@@ -132,6 +135,16 @@ function serialize(node) {
     children:[...node.childNodes].map(serialize).filter(Boolean)};
 }
 
+async function initializeMarkup() {
+  const source = new DOMParser().parseFromString(await (await fetch('viewer.html')).text(), 'text/html');
+  await pageCommand('init', {
+    tray:serialize(source.querySelector('#annotation-panel-template').content.firstElementChild),
+    history:[...source.querySelector('#annotation-history').children].map(serialize),
+    note:serialize(source.querySelector('#annotation-note-dialog')),
+    laser:serialize(source.querySelector('#laser-toggle')),
+  });
+}
+
 async function run(action) {
   controls.disabled = true;
   status.textContent = '';
@@ -154,13 +167,6 @@ try {
     target:{tabId:tab.id}, func:() => typeof globalThis.paperTouchPage === 'function',
   });
   if (!initialized) await chrome.scripting.executeScript({target:{tabId:tab.id}, files:webScripts});
-  const source = new DOMParser().parseFromString(await (await fetch('viewer.html')).text(), 'text/html');
-  await pageCommand('init', {
-    tray:serialize(source.querySelector('#annotation-panel-template').content.firstElementChild),
-    history:[...source.querySelector('#annotation-history').children].map(serialize),
-    note:serialize(source.querySelector('#annotation-note-dialog')),
-    laser:serialize(source.querySelector('#laser-toggle')),
-  });
   const stored = await chrome.storage.local.get(['webPaper','webDarkGlobal','webDarkSites']);
   ({webDarkGlobal, webDarkSites = {}} = stored);
   await pageCommand('dark-settings', siteSettings() ?? webDarkGlobal);
@@ -173,8 +179,18 @@ try {
 for (const button of modeButtons) {
   button.addEventListener('click', () => run(async () => {
     showState(await pageCommand('mode', button.dataset.mode));
-    if (button.dataset.mode === 'dark') darkPanel.open = true;
+    document.querySelector('[data-panel=filter]').click();
   }));
+}
+const panelButtons = [...controls.querySelectorAll('[data-panel]')];
+for (const button of panelButtons) {
+  button.addEventListener('click', () => {
+    for (const sibling of panelButtons) {
+      const selected = sibling === button;
+      sibling.setAttribute('aria-pressed', String(selected));
+      document.getElementById(sibling.dataset.panel).hidden = !selected;
+    }
+  });
 }
 for (const input of darkInputs) {
   input.addEventListener('change', () => run(async () => {
@@ -207,8 +223,16 @@ document.querySelector('#dark-reset').addEventListener('click', () => run(async 
   const state = await pageCommand('dark-settings',null);
   await saveDark(state.dark);
 }));
-toolbar.addEventListener('change', () => run(async () =>
-  showState(await pageCommand('toolbar', toolbar.checked))));
+toolbar.addEventListener('change', () => run(async () => {
+  const enabled = toolbar.checked;
+  try {
+    if (enabled) await initializeMarkup();
+    showState(await pageCommand('toolbar', enabled));
+  } catch (error) {
+    toolbar.checked = !enabled;
+    throw error;
+  }
+}));
 for (const input of paperInputs) {
   input.addEventListener('change', () => run(async () => {
     const paper = Object.fromEntries(paperInputs.map(control => [control.id, Number(control.value)]));

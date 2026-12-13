@@ -21,6 +21,22 @@
   });
   let followingSystem = false;
   let enabled = false;
+  let appliedTheme;
+
+  function siteFixes(mode) {
+    const fixes = {disableStyleSheetsProxy:true, disableCustomElementRegistryProxy:true};
+    const host = location.hostname;
+    if (host === 'wikipedia.org' || host.endsWith('.wikipedia.org')) {
+      fixes.invert = ['.mw-logo-wordmark', '.mw-logo-tagline', '.skin-invert img',
+        'img[resource$="X_(formerly_Twitter)_logo_late_2025.svg"]',
+        'img[src*="X_%28formerly_Twitter%29_logo_late_2025.svg"]'];
+    }
+    if (mode === 1 && /^(?:www\.)?google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(host)) {
+      // Transparent artwork in the image preview needs a light backing.
+      fixes.css = 'img.iPVvYb { background-color: #f5f5f5 !important; }';
+    }
+    return fixes;
+  }
 
   function sanitize(input) {
     const theme = {...defaults};
@@ -44,13 +60,17 @@
     defaults, sanitize,
     apply(settings) {
       if (!reader) throw new Error('The bundled dark theme engine could not load.');
-      const {followSystem,...theme} = sanitize(settings);
-      const fixes = {disableStyleSheetsProxy:true, disableCustomElementRegistryProxy:true};
+      const sanitized = sanitize(settings);
+      const fingerprint = JSON.stringify(sanitized);
+      if (enabled && appliedTheme === fingerprint) return;
+      const {followSystem,...theme} = sanitized;
+      const fixes = siteFixes(theme.mode);
       if (followingSystem && !followSystem) reader.auto(false);
       if (followSystem) reader.auto(theme,fixes);
       else reader.enable(theme,fixes);
       followingSystem = followSystem;
       enabled = true;
+      appliedTheme = fingerprint;
     },
     stop() {
       if (!enabled) return;

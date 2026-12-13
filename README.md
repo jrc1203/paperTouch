@@ -1,6 +1,6 @@
-# paperTouch
+# ρaperΤouch
 
-![paperTouch icon](pdf-viewer-extension/icons/paperTouch-48.png)
+![ρaperΤouch icon](pdf-viewer-extension/icons/rho-tau-48.png)
 
 Read and annotate PDFs and webpages in Chrome. Switch to paper textures or a dark theme, mark passages, and save a copy.
 
@@ -9,7 +9,7 @@ Read and annotate PDFs and webpages in Chrome. Switch to paper textures or a dar
 1. On GitHub, select **Code → Download ZIP** and extract the downloaded folder. If the repository is private, sign in to GitHub first.
 2. In **Chrome 151 or newer**, open `chrome://extensions` and turn on **Developer mode**.
 3. Select **Load unpacked** and choose the **`pdf-viewer-extension`** folder inside the extracted project. That folder contains `manifest.json`.
-4. Open Chrome’s 🧩 **Extensions** menu and pin **paperTouch** for quick access.
+4. Open Chrome’s 🧩 **Extensions** menu and pin **ρaperΤouch** for quick access.
 
 ## 📄 Read a PDF
 
@@ -17,7 +17,7 @@ Open a PDF in Chrome. Use the viewer toolbar for reading modes, find, and markup
 
 ## 🌙 Theme a webpage
 
-Open a regular webpage and click **paperTouch** in Chrome’s toolbar.
+Open a regular webpage and click **ρaperΤouch** in Chrome’s toolbar.
 
 - **Paper** adds adjustable warmth and grain. **Super Night** darkens the page.
 - **Dark** uses Dark Reader’s dynamic theming engine. Expand **Dark settings** for brightness, contrast, sepia, grayscale, dark or light appearance, colors, font, and system appearance.
@@ -27,7 +27,7 @@ Open a regular webpage and click **paperTouch** in Chrome’s toolbar.
 
 ## 🔄 Update on any computer
 
-Download the latest **`main`** source from GitHub, or run `git pull --ff-only` if you cloned it. Update the same unpacked folder, then open `chrome://extensions`, click **Reload** on paperTouch’s card, and reopen the tabs you want to use.
+Download the latest **`main`** source from GitHub, or run `git pull --ff-only` if you cloned it. Update the same unpacked folder, then open `chrome://extensions`, click **Reload** on ρaperΤouch’s card, and reopen the tabs you want to use.
 
 ## Credits
 

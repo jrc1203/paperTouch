@@ -27,3 +27,5 @@ The webpage dynamic theme uses the unmodified `darkreader.js` API bundle
 from [Dark Reader 4.9.135](https://www.npmjs.com/package/darkreader/v/4.9.135).
 The upstream project is [darkreader/darkreader](https://github.com/darkreader/darkreader).
 Copyright © 2026 Dark Reader Ltd. See the bundled [MIT license](vendor/darkreader/LICENSE).
+The Wikipedia compatibility rules include selectors from the upstream
+[dynamic theme fixes](https://github.com/darkreader/darkreader/blob/main/src/config/dynamic-theme-fixes.config).
