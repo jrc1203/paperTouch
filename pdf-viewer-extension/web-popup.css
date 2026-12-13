@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT | Author: JoyRC */
 :root { color-scheme: dark; font: 13px system-ui, sans-serif; }
-body { margin: 0; width: 288px; background: #21252b; color: #f1f1f1; }
+body { margin: 0; width: 320px; background: #21252b; color: #f1f1f1; }
 main { padding: 14px; }
 h1 { margin: 0 0 12px; font-size: 17px; }
 fieldset { border: 0; padding: 0; margin: 0; }
@@ -16,5 +16,11 @@ details { margin-block: 10px; }
 summary { cursor: pointer; }
 details label { justify-content: space-between; margin: 6px 0 0; }
 input[type="range"] { width: 100%; }
+#dark-options .check { justify-content: flex-start; }
+#dark-options select { max-width: 145px; }
+#dark-options input[type="text"] { width: 112px; }
+#dark-options input[type="color"] { padding: 0; width: 32px; height: 24px; }
+#dark-options button { margin-top: 8px; }
+[hidden] { display: none !important; }
 #status { margin: 8px 0 0; font-size: 12px; color: #cbd1d9; }
 #status:empty { display: none; }

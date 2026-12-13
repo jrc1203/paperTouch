@@ -6,7 +6,7 @@ Created by **Joydeep Roy Chowdhury (JoyRC)**.
 
 First-party code is licensed under MIT. Bundled PDF.js retains its Apache-2.0
 license and notices. See the [privacy policy](../PRIVACY.md),
-[security review](../SECURITY.md), and [publishing guide](../PUBLISHING.md).
+[security review](../SECURITY.md), and [installation guide](../README.md).
 
 This unpacked Chrome extension opens PDFs in a local PDF.js viewer with
 Normal, Paper, Night Paper, and Smart Dark modes.
@@ -82,8 +82,10 @@ See [architecture.md](architecture.md) for engine extension points and
 ## Webpage controls
 
 On a regular webpage, open paperTouch from Chrome's **Extensions** menu.
-Choose **Paper** or **Super Night**. Under **Paper settings**, adjust warmth
-and grain. Turn on **Show markup toolbar** to use Laser, Pen, Highlighter,
+Choose **Paper**, **Super Night**, or **Dark**. Under **Paper settings**,
+adjust warmth and grain. Under **Dark settings**, adjust the dynamic theme
+and choose whether it should apply automatically to this site.
+Turn on **Show markup toolbar** to use Laser, Pen, Highlighter,
 or Eraser. Press **Esc** to release the active tool.
 
 Open the markup toolbar's **Save** menu and choose **Save visible PNG** for

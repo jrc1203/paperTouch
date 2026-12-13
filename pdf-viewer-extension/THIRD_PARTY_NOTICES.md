@@ -19,4 +19,11 @@
 The package ships no Chromium, WebUI, or Lit source files. Its HTML and CSS
 layout used the Chromium checkout at revision d23a86d7 as a reference.
 The Chromium BSD license applies to that upstream checkout. The PDF.js files
-and adapted text layer rules above are the third-party code in this package.
+and adapted text layer rules are noted above.
+
+## Dark Reader
+
+The webpage dynamic theme uses the unmodified `darkreader.js` API bundle
+from [Dark Reader 4.9.135](https://www.npmjs.com/package/darkreader/v/4.9.135).
+The upstream project is [darkreader/darkreader](https://github.com/darkreader/darkreader).
+Copyright © 2026 Dark Reader Ltd. See the bundled [MIT license](vendor/darkreader/LICENSE).

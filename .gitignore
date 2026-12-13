@@ -1,4 +1,5 @@
 .research/
+AGENTS.md
 dist/
 *.zip
 *.crx

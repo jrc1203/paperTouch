@@ -91,6 +91,7 @@
   let mode = 'normal';
   let toolbar = false;
   let paper = {tint:60, grain:20};
+  let dark = globalThis.paperTouchDark?.defaults;
   let capture;
   let captureTimer;
   let tray;
@@ -280,6 +281,13 @@
   }
 
   function setMode(next) {
+    if (next === 'dark') {
+      globalThis.paperTouchDark.apply(dark);
+      tint.remove();
+      mode = next;
+      return;
+    }
+    globalThis.paperTouchDark?.stop();
     mode = next;
     if (mode === 'normal') {
       tint.remove();
@@ -541,7 +549,11 @@
 
   globalThis.paperTouchPage = async (command, value) => {
     if (command === 'init') init(value);
-    if (command === 'mode' && ['normal','paper','night'].includes(value)) setMode(value);
+    if (command === 'dark-settings') {
+      dark = globalThis.paperTouchDark.sanitize(value);
+      if (mode === 'dark') globalThis.paperTouchDark.apply(dark);
+    }
+    if (command === 'mode' && ['normal','paper','night','dark'].includes(value)) setMode(value);
     if (command === 'paper') {
       for (const key of ['tint', 'grain']) {
         if (Number.isFinite(value?.[key])) paper[key] = Math.max(0, Math.min(100, value[key]));
@@ -569,6 +581,6 @@
       return captureState();
     }
     if (command === 'endCapture') endCapture();
-    return {mode, toolbar, paper:{...paper}};
+    return {mode, toolbar, paper:{...paper}, dark};
   };
 })();
