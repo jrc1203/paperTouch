@@ -24,6 +24,9 @@ export class PdfJsEngine {
     // PDF.js transfers its input to a worker. Keep the original for Download.
     this.loadingTask = pdfjs.getDocument({data: new Uint8Array(data.slice(0)),
       docBaseUrl, enableXfa: false, maxImageSize: 40_000_000,
+      cMapUrl: chrome.runtime.getURL('vendor/pdfjs/cmaps/'), cMapPacked: true,
+      standardFontDataUrl: chrome.runtime.getURL('vendor/pdfjs/standard_fonts/'),
+      wasmUrl: chrome.runtime.getURL('vendor/pdfjs/wasm/'),
       canvasMaxAreaInBytes: 96 * 1024 * 1024});
     this.document = await this.loadingTask.promise;
     return this.getMetadata();

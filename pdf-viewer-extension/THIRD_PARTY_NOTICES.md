@@ -10,6 +10,9 @@
   - `vendor/pdfjs/pdf.mjs` ← `pdfjs-6.5.438-dist.zip/build/pdf.mjs`
   - `vendor/pdfjs/pdf.worker.mjs` ← `pdfjs-6.5.438-dist.zip/build/pdf.worker.mjs`
   - `vendor/pdfjs/LICENSE` ← `pdfjs-6.5.438-dist.zip/LICENSE`
+  - `vendor/pdfjs/cmaps/`, `vendor/pdfjs/standard_fonts/`, and
+    `vendor/pdfjs/wasm/` ← the corresponding directories in `pdfjs-dist@6.5.438`.
+    Resource-specific licenses are included beside the bundled files.
 - The text positioning rules in `viewer.css` adapt the Mozilla Foundation’s
   Apache-2.0 text layer styles from [PDF.js v6.5.438, web/text_layer_builder.css](https://github.com/mozilla/pdf.js/blob/v6.5.438/web/text_layer_builder.css),
   as distributed in `web/viewer.css`.

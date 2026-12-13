@@ -3,7 +3,7 @@
 const MODES = [
   {id: 'normal', label: 'Normal', letter: 'N'},
   {id: 'paper', label: 'Paper', letter: 'P'},
-  {id: 'night-paper', label: 'Night Paper', letter: 'NP'},
+  {id: 'inverted', label: 'Inverted', letter: 'I'},
   {id: 'smart-dark', label: 'Smart Dark', letter: 'SD'},
 ];
 const STORAGE_KEY = 'readingMode';
@@ -14,6 +14,7 @@ export function initReadingModes(button, onChange) {
   const storage = chrome.storage;
 
   function apply(id) {
+    if (id === 'night-paper') id = 'inverted';
     index = Math.max(0, MODES.findIndex(mode => mode.id === id));
     const mode = MODES[index];
     document.documentElement.dataset.readingMode = mode.id;

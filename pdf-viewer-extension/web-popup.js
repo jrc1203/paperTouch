@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
+import {loadWebTools} from "./web-loader.js";
 
 const controls = document.querySelector('#controls');
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
@@ -11,13 +12,11 @@ const darkPanel = document.querySelector('#dark-options');
 const darkInputs = [...controls.querySelectorAll('[data-dark]')];
 const appearanceButtons = [...darkPanel.querySelectorAll('[data-appearance]')];
 const appearance = darkPanel.querySelector('[data-dark="mode"]');
-const customSite = document.querySelector('#dark-custom-site');
-const autoSite = document.querySelector('#dark-auto-site');
-const webScripts = chrome.runtime.getManifest().content_scripts[0].js;
+const siteButton = document.querySelector('#site-name');
+const formControls = document.querySelector('[data-dark-toggle="styleSystemControls"]');
 let site;
 let dark;
-let webDarkGlobal;
-let webDarkSites = {};
+let webNormalSites = {};
 
 const adjustments = new Map();
 for (const input of controls.querySelectorAll('input[type="range"]')) {
@@ -59,8 +58,6 @@ for (const button of appearanceButtons) {
   });
 }
 
-function siteSettings() { return webDarkSites[site]?.settings; }
-
 async function pageCommand(command, value = null) {
   const [{result}] = await chrome.scripting.executeScript({
     target: {tabId: tab.id},
@@ -80,6 +77,7 @@ function showState(state) {
   if (state.mode !== 'dark') {
     document.querySelector('#filter').hidden = false;
     document.querySelector('#more').hidden = true;
+    document.querySelector('#colors').hidden = true;
     for (const button of document.querySelectorAll('[data-panel]')) {
       button.setAttribute('aria-pressed', String(button.dataset.panel === 'filter'));
     }
@@ -99,8 +97,7 @@ function showState(state) {
     for (const label of controls.querySelectorAll('[data-scheme]')) {
       label.hidden = label.dataset.scheme !== (dark.mode === 1 ? 'dark' : 'light');
     }
-    customSite.checked = Boolean(siteSettings());
-    autoSite.checked = Boolean(webDarkSites[site]?.automatic);
+    formControls.setAttribute('aria-pressed',String(dark.styleSystemControls));
   }
   for (const input of paperInputs) {
     input.value = state.paper[input.id];
@@ -126,14 +123,22 @@ function showAdjustment(input) {
 }
 
 async function saveDark(settings) {
-  if (customSite.checked) {
-    webDarkSites[site] = {...webDarkSites[site], settings};
-    await chrome.storage.local.set({webDarkSites});
-  } else {
-    webDarkGlobal = settings;
-    await chrome.storage.local.set({webDarkGlobal});
-  }
+  await chrome.storage.local.set({webDarkGlobal:settings});
   showState(await pageCommand('dark-settings', settings));
+}
+
+async function saveSiteChoice(normal) {
+  if (normal) webNormalSites[site] = true;
+  else delete webNormalSites[site];
+  await chrome.storage.local.set({webNormalSites});
+  showSiteChoice();
+}
+
+function showSiteChoice() {
+  const follows = webNormalSites[site] !== true;
+  siteButton.textContent = (follows ? '✓ ' : '× ') + site;
+  siteButton.setAttribute('aria-pressed',String(follows));
+  siteButton.setAttribute('aria-label', follows ? `Use Normal on ${site}` : `Follow system on ${site}`);
 }
 
 function serialize(node) {
@@ -171,14 +176,13 @@ try {
   const url = new URL(tab.url);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Open a regular webpage to use these controls.');
   document.querySelector('#site-name').textContent = url.hostname;
-  site = url.protocol + '//' + url.hostname;
-  const [{result:initialized}] = await chrome.scripting.executeScript({
-    target:{tabId:tab.id}, func:() => typeof globalThis.paperTouchPage === 'function',
-  });
-  if (!initialized) await chrome.scripting.executeScript({target:{tabId:tab.id}, files:webScripts});
-  const stored = await chrome.storage.local.get(['webPaper','webDarkGlobal','webDarkSites']);
-  ({webDarkGlobal, webDarkSites = {}} = stored);
-  await pageCommand('dark-settings', siteSettings() ?? webDarkGlobal);
+  site = url.hostname;
+  await loadWebTools({tabId:tab.id});
+  await chrome.scripting.executeScript({target:{tabId:tab.id},files:['web-dark-auto.js']});
+  const stored = await chrome.storage.local.get(['webPaper','webDarkGlobal','webNormalSites']);
+  ({webNormalSites = {}} = stored);
+  showSiteChoice();
+  await pageCommand('dark-settings', stored.webDarkGlobal);
   showState(await pageCommand('paper', stored.webPaper));
   controls.disabled = false;
 } catch {
@@ -187,7 +191,9 @@ try {
 
 for (const button of modeButtons) {
   button.addEventListener('click', () => run(async () => {
-    showState(await pageCommand('mode', button.dataset.mode));
+    const mode = button.dataset.mode;
+    showState(await pageCommand('mode', mode));
+    if (mode === 'normal' || mode === 'dark') await saveSiteChoice(mode === 'normal');
     document.querySelector('[data-panel=filter]').click();
   }));
 }
@@ -216,18 +222,20 @@ for (const input of darkInputs) {
     await saveDark(settings);
   }));
 }
-customSite.addEventListener('change', () => run(async () => {
-  if (customSite.checked) await saveDark(dark);
+siteButton.addEventListener('click', () => run(async () => {
+  const normal = webNormalSites[site] !== true;
+  await saveSiteChoice(normal);
+  if (normal) showState(await pageCommand('mode','normal'));
   else {
-    delete webDarkSites[site].settings;
-    await chrome.storage.local.set({webDarkSites});
-    showState(await pageCommand('dark-settings',webDarkGlobal));
+    await pageCommand('resume-system');
+    const [{result}] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id},func:() => globalThis.paperTouchSyncSystem?.(),
+    });
+    showState(result ?? await pageCommand('status'));
   }
 }));
-autoSite.addEventListener('change', () => run(async () => {
-  webDarkSites[site] = {...webDarkSites[site], automatic:autoSite.checked};
-  await chrome.storage.local.set({webDarkSites});
-}));
+formControls.addEventListener('click', () => run(() =>
+  saveDark({...dark,styleSystemControls:!dark.styleSystemControls})));
 document.querySelector('#dark-reset').addEventListener('click', () => run(async () => {
   const state = await pageCommand('dark-settings',null);
   await saveDark(state.dark);

@@ -168,11 +168,11 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
   #print-range { display: none !important; }
   .print-ready .workspace { display: none; }
   .print-ready .print-output { display: block; }
-  .print-output canvas {
+  .print-output img {
     display: block; width: 100%; height: auto; max-height: 94vh;
     object-fit: contain; margin-inline: auto; break-after: page;
   }
-  .print-output canvas:last-child { break-after: auto; }
+  .print-output img:last-child { break-after: auto; }
   body { display: block; height: auto; overflow: visible; background: white; }
   .toolbar, #find-bar, #sidebar, #paper-settings, #viewer-options { display: none !important; }
   .workspace, #pages, #pages.two-page { display: block; height: auto; overflow: visible; padding: 0; }
@@ -312,9 +312,9 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 .paper-burn { opacity: var(--paper-burn-opacity, .22); mix-blend-mode: multiply; }
 .paper-fold { opacity: var(--paper-fold-opacity, 0); mix-blend-mode: multiply; }
 @media print { :root[data-reading-mode="paper"] .paper-wear { display: none; } }
-:root[data-reading-mode="night-paper"] .page { background-color: #777060; }
-:root[data-reading-mode="night-paper"] .page canvas {
-  filter: sepia(.43) brightness(.48);
+:root[data-reading-mode="inverted"] .page { background-color: #121212; }
+:root[data-reading-mode="inverted"] .page canvas {
+  filter: invert(.93);
 }
 .page canvas.smart-dark-canvas { display: none; }
 :root[data-reading-mode="smart-dark"] .page { background-color: #252321; }

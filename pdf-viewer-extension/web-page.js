@@ -105,6 +105,18 @@
   let dirty = false;
   const get = id => shadow.getElementById(id);
 
+  function warnUnsaved(event) {
+    if (!strokes.length) return;
+    event.preventDefault();
+    event.returnValue = true;
+  }
+
+  function setDirty(value) {
+    dirty = value;
+    if (value) window.addEventListener('beforeunload',warnUnsaved);
+    else window.removeEventListener('beforeunload',warnUnsaved);
+  }
+
   function build(node) {
     if (typeof node === 'string') return document.createTextNode(node);
     const element = document.createElementNS(node.namespace, node.name);
@@ -148,7 +160,7 @@
           const result = await chrome.runtime.sendMessage({type:'paperTouch-web-export',
             format, includeLaser:include.checked});
           if (result?.error || !result?.ok) throw new Error(result?.error || 'Could not save the webpage.');
-          if (format === 'pdf') dirty = false;
+          if (format === 'pdf') setDirty(false);
           include.checked = false;
           status.textContent = 'Save dialog opened.';
         } catch (error) {
@@ -229,14 +241,14 @@
     undo.push(strokes);
     if (undo.length > 50) undo.shift();
     redo.length = 0;
-    dirty = true;
+    setDirty(true);
   }
 
   function restore(from, to) {
     if (!from.length) return;
     to.push(strokes);
     strokes = from.pop();
-    dirty = true;
+    setDirty(true);
     redraw();
   }
 
@@ -297,7 +309,8 @@
     }
     const warmth = paper.tint / 100;
     const cream = `rgb(${255 - 17 * warmth} ${255 - 34 * warmth} ${255 - 64 * warmth})`;
-    const noise = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="2" stitchTiles="stitch"/></filter><rect width="100%" height="100%" opacity="${paper.grain / 250}" filter="url(#n)"/></svg>`;
+    const density = .47 + paper.grain * .009;
+    const noise = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="${density}" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" opacity="${paper.grain / 145}" filter="url(#n)"/></svg>`;
     tint.style.setProperty('background', mode === 'paper'
       ? `url("data:image/svg+xml,${encodeURIComponent(noise)}") ${cream}` : '#ededed', 'important');
     tint.style.setProperty('mix-blend-mode', mode === 'paper' ? 'multiply' : 'difference', 'important');
@@ -559,7 +572,8 @@
       dark = globalThis.paperTouchDark.sanitize(value.settings);
       setMode(value.dark ? 'dark' : 'normal');
     }
-    if (command === 'mode' && ['normal','paper','night','dark'].includes(value)) {
+    if (command === 'resume-system') manualMode = false;
+    if (command === 'mode' && ['normal','paper','inverted','dark'].includes(value)) {
       setMode(value);
       manualMode = true;
     }

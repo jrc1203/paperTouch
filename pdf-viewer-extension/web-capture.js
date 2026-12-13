@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
 import {drawMarks, imagePdf} from './web-export.js';
+import {loadWebTools} from './web-loader.js';
 
 let exporting = false;
 let lastCapture = -Infinity;
@@ -13,6 +14,12 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message?.type === 'paperTouch-load-web-tools' && sender.id === chrome.runtime.id &&
+      sender.frameId === 0 && sender.tab && sender.documentId && /^https?:\/\//.test(sender.url ?? '')) {
+    loadWebTools({tabId:sender.tab.id, documentIds:[sender.documentId]})
+      .then(() => reply({ok:true}), error => reply({error:error.message}));
+    return true;
+  }
   if (message?.type !== 'paperTouch-web-export' || sender.id !== chrome.runtime.id ||
       sender.frameId !== 0 || !sender.tab || !/^https?:\/\//.test(sender.url ?? '') ||
       !['pdf', 'png'].includes(message.format)) return false;

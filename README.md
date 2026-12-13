@@ -19,10 +19,9 @@ Open a PDF in Chrome. Use the viewer toolbar for reading modes, find, and markup
 
 Open a regular webpage and click **ρaperτouch** in Chrome’s toolbar.
 
-- **Paper** adds adjustable warmth and grain. **Super Night** darkens the page.
+- **Paper** adds adjustable warmth and grain. **Inverted** reverses the page colors.
 - **Dark** uses Dark Reader’s dynamic theming engine. Expand **Dark settings** for brightness, contrast, sepia, grayscale, dark or light appearance, colors, font, and system appearance.
-- Dark follows the system appearance on regular webpages. A mode chosen from the popup applies to the current page until you navigate.
-- **Customize this site only** saves a separate set of controls. **Apply automatically on this site** remembers Dark for that site. Use **Follow system dark mode** if you want the site to stay light when the system is light.
+- Dark follows the system appearance on regular webpages and leaves detected native dark themes alone. Choose **Normal** to remember that site as an exception. Click the site name to restore automatic behavior.
 - **Show markup toolbar** opens the pen, highlighter, note, eraser, and laser. Use the tray’s **Save** menu for a visible PNG or full-page PDF.
 
 ## 🔄 Update on any computer

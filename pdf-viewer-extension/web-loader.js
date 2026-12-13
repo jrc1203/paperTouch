@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: MIT
+// Author: JoyRC
+const framework = ['vendor/darkreader/darkreader.js', 'vendor/darkreader/site-fixes.js',
+  'web-dark.js', 'web-page.js'];
+
+export async function loadWebTools(target) {
+  const [check] = await chrome.scripting.executeScript({
+    target, func: () => typeof globalThis.paperTouchPage === 'function',
+  });
+  if (!check.result) {
+    await chrome.scripting.executeScript({
+      target: {tabId: target.tabId, documentIds:[check.documentId]}, files:framework,
+    });
+  }
+}

@@ -533,8 +533,10 @@ function setFindOpen(open, returnFocus = false) {
   if (open) {
     placeFind();
     findQuery.focus();
-  } else if (returnFocus) {
-    findButton.focus();
+    if (findQuery.value.trim()) scheduleSearch();
+  } else {
+    resetSearch();
+    if (returnFocus) findButton.focus();
   }
 }
 
@@ -551,7 +553,7 @@ toolbar.addEventListener('transitionend', placeToolbarPanels);
 window.addEventListener('resize', placeToolbarPanels);
 document.querySelector('#find-next').addEventListener('click', () => navigateMatch(searchIndex + 1));
 document.querySelector('#find-previous').addEventListener('click', () => navigateMatch(searchIndex - 1));
-findQuery.addEventListener('input', () => {
+function scheduleSearch() {
   resetSearch();
   searchController = new AbortController();
   const {signal} = searchController;
@@ -561,7 +563,8 @@ findQuery.addEventListener('input', () => {
       console.warn('PDF search failed', error);
     }
   }), 200);
-});
+}
+findQuery.addEventListener('input', scheduleSearch);
 findQuery.addEventListener('keydown', event => {
   if (event.key === 'Enter') navigateMatch(searchIndex + (event.shiftKey ? -1 : 1));
   if (event.key === 'Escape') {
@@ -668,7 +671,8 @@ function goToPage(pageNumber) {
 
 function refreshPageRenders() {
   for (const page of records.keys()) {
-    releasePage(page);
+    const wasRendered = activeRenders.has(page);
+    if (wasRendered) releasePage(page);
     const record = records.get(page);
     const dimensions = record.dimensions;
     if (dimensions) {
@@ -676,8 +680,10 @@ function refreshPageRenders() {
       page.style.width = `${pageViewport.width}px`;
       page.style.height = `${pageViewport.height}px`;
     }
-    observer.unobserve(page);
-    observer.observe(page);
+    if (wasRendered) {
+      observer.unobserve(page);
+      observer.observe(page);
+    }
   }
 }
 
@@ -689,6 +695,18 @@ function dimensionsForView(dimensions) {
 }
 
 function setZoom(value, minimum = 5, fit = null, page = currentPage, anchor = null) {
+  if (!fit && !anchor && records.size) {
+    const element = list.querySelector(`[data-page-number="${page}"]`);
+    if (element) {
+      const bounds = element.getBoundingClientRect();
+      const viewport = list.getBoundingClientRect();
+      const clamp = (value, start, end) => Math.min(end, Math.max(start, value));
+      const clientX = clamp(viewport.left + viewport.width / 2, bounds.left, bounds.right);
+      const clientY = clamp(viewport.top + viewport.height / 2, bounds.top, bounds.bottom);
+      if (bounds.width && bounds.height) anchor = {page:element, clientX, clientY,
+        x:(clientX - bounds.left) / bounds.width, y:(clientY - bounds.top) / bounds.height};
+    }
+  }
   fitRequest++;
   zoom = Math.max(minimum / 100, Math.min(5, Number(value) / 100));
   zoomInput.value = String(Math.round(zoom * 100));
@@ -1056,12 +1074,13 @@ async function printDocument(first, last) {
   document.body.append(output);
   const pageCount = last - first + 1;
 
+  const imageUrls = [];
+  let annotatedEngine;
+  const canvas = document.createElement('canvas');
+
   function cleanup() {
     window.removeEventListener('afterprint', cleanup);
-    for (const canvas of output.querySelectorAll('canvas')) {
-      canvas.width = 0;
-      canvas.height = 0;
-    }
+    for (const url of imageUrls) URL.revokeObjectURL(url);
     output.remove();
     document.body.classList.remove('print-ready');
     printRunning = false;
@@ -1071,37 +1090,45 @@ async function printDocument(first, last) {
 
   try {
     status.textContent = 'Preparing print…';
-    // Allocate a fixed pixel budget per page instead of querying every page up front.
-    const pixelsPerPage = 64_000_000 / pageCount;
-    const batchSize = 4;
-    for (let start = 0; start < pageCount; start += batchSize) {
-      const jobs = [];
-      const end = Math.min(start + batchSize, pageCount);
-      for (let index = start; index < end; index++) {
-        const pageNumber = first + index;
-        const canvas = document.createElement('canvas');
-        output.append(canvas);
-        jobs.push((async () => {
-          const {width, height} = await engine.getPageSize(pageNumber, 1, printRotation);
-          const scale = Math.min(1.4, Math.sqrt(pixelsPerPage / (width * height)));
-          const rendered = await engine.renderPage(pageNumber, canvas, {
-            scale, rotation: printRotation, intent: 'print',
-          });
-          await rendered.task.promise;
-        })());
-      }
-      const results = await Promise.allSettled(jobs);
-      const failure = results.find(result => result.status === 'rejected');
-      if (failure) throw failure.reason;
-      status.textContent = `Preparing print… ${end}/${pageCount}`;
+    const marks = annotations.getMarks().filter(mark => mark.page >= first && mark.page <= last);
+    let printEngine = engine;
+    if (marks.length) {
+      const bytes = await engine.saveAnnotations(marks);
+      annotatedEngine = new PdfJsEngine();
+      await annotatedEngine.load(bytes, {url:engine.sourceUrl});
+      printEngine = annotatedEngine;
     }
+    let totalBytes = 0;
+    for (let index = 0; index < pageCount; index++) {
+      const rendered = await printEngine.renderPage(first + index, canvas, {
+        scale: 200 / 72, rotation:printRotation, intent:'print',
+      });
+      await rendered.task.promise;
+      const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/png'));
+      if (!blob) throw new Error('Could not encode a print page.');
+      totalBytes += blob.size;
+      if (totalBytes > 192 * 1024 * 1024) {
+        throw new Error('The print range exceeds the memory limit. Try a smaller range.');
+      }
+      const url = URL.createObjectURL(blob);
+      imageUrls.push(url);
+      const image = new Image();
+      image.src = url;
+      output.append(image);
+      status.textContent = `Preparing print… ${index + 1}/${pageCount}`;
+    }
+    // Decode the first sheet before opening print; Chrome loads the remaining images.
+    await output.firstElementChild?.decode();
     document.body.classList.add('print-ready');
     window.addEventListener('afterprint', cleanup, {once: true});
     window.print();
   } catch (error) {
     cleanup();
-    status.textContent = 'Print preparation failed';
+    status.textContent = error.message || 'Print preparation failed';
     console.error('PDF print preparation failed', error);
+  } finally {
+    canvas.width = canvas.height = 0;
+    if (annotatedEngine) await annotatedEngine.destroy().catch(console.warn);
   }
 }
 
@@ -1264,7 +1291,7 @@ document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key === ']') { event.preventDefault(); rotateBy(90); return; }
   if ((event.ctrlKey || event.metaKey) && event.key === '\\') {
     event.preventDefault();
-    if (fitMode === 'width') setZoom(100);
+    if (fitMode === 'width') setZoom(manualZoom * 100);
     else fitPage(true);
     return;
   }
@@ -1285,6 +1312,18 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     turnBookPage(event.key === 'ArrowDown' ? 1 : -1, false);
     return;
+  }
+  if (['ArrowUp','ArrowDown',' '].includes(event.key) && !list.classList.contains('two-page')) {
+    const page = list.querySelector(`[data-page-number="${currentPage}"]`);
+    const bounds = page?.getBoundingClientRect();
+    const viewport = list.getBoundingClientRect();
+    const direction = event.key === 'ArrowUp' || event.shiftKey ? -1 : 1;
+    if (bounds?.height > viewport.height + 2 &&
+        (direction > 0 ? bounds.bottom > viewport.bottom + 2 : bounds.top < viewport.top - 2)) {
+      event.preventDefault();
+      list.scrollBy({top:direction * (event.key === ' ' ? viewport.height * .85 : 48)});
+      return;
+    }
   }
   if ((event.key === ' ' && event.shiftKey) || event.key === 'PageUp' ||
       event.key === 'ArrowLeft' || event.key === 'ArrowUp') {

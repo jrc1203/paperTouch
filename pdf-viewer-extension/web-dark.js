@@ -7,7 +7,7 @@
     darkSchemeBackgroundColor:'#181a1b', darkSchemeTextColor:'#e8e6e3',
     lightSchemeBackgroundColor:'#dcdad7', lightSchemeTextColor:'#181a1b',
     useFont:false, fontFamily:'system-ui', textStroke:0,
-    scrollbarColor:'auto', selectionColor:'auto', styleSystemControls:true, followSystem:false,
+    scrollbarColor:'auto', selectionColor:'auto', styleSystemControls:true,
   });
   const numbers = {mode:[0,1], brightness:[50,150], contrast:[50,150], sepia:[0,100],
     grayscale:[0,100], textStroke:[0,1]};
@@ -19,7 +19,6 @@
     if (!['http:', 'https:'].includes(resource.protocol)) throw new Error('Unsupported theme resource URL.');
     return fetch(resource.href,{credentials:'omit',referrerPolicy:'no-referrer'});
   });
-  let followingSystem = false;
   let enabled = false;
   let appliedTheme;
   let fixesKey;
@@ -100,26 +99,20 @@
   }
 
   globalThis.paperTouchDark = {
-    defaults, sanitize,
+    defaults, sanitize, isActive: () => enabled,
     apply(settings) {
       if (!reader) throw new Error('The bundled dark theme engine could not load.');
       const sanitized = sanitize(settings);
       const fingerprint = location.href + JSON.stringify(sanitized);
       if (enabled && appliedTheme === fingerprint) return;
-      const {followSystem,...theme} = sanitized;
-      const fixes = siteFixes(theme.mode);
-      if (followingSystem && !followSystem) reader.auto(false);
-      if (followSystem) reader.auto(theme,fixes);
-      else reader.enable(theme,fixes);
-      followingSystem = followSystem;
+      reader.enable(sanitized,siteFixes(sanitized.mode));
       enabled = true;
       appliedTheme = fingerprint;
     },
     stop() {
       if (!enabled) return;
-      if (followingSystem) reader.auto(false);
-      else reader.disable();
-      followingSystem = enabled = false;
+      reader.disable();
+      enabled = false;
     },
   };
 })();
