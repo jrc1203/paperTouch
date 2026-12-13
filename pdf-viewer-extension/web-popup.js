@@ -9,6 +9,8 @@ const status = document.querySelector('#status');
 const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
 const darkPanel = document.querySelector('#dark-options');
 const darkInputs = [...darkPanel.querySelectorAll('[data-dark]')];
+const appearanceButtons = [...darkPanel.querySelectorAll('[data-appearance]')];
+const appearance = darkPanel.querySelector('[data-dark="mode"]');
 const customSite = document.querySelector('#dark-custom-site');
 const autoSite = document.querySelector('#dark-auto-site');
 const webScripts = ['vendor/darkreader/darkreader.js','web-dark.js','web-page.js','web-dark-auto.js'];
@@ -16,6 +18,44 @@ let site;
 let dark;
 let webDarkGlobal;
 let webDarkSites = {};
+
+const adjustments = new Map();
+for (const input of controls.querySelectorAll('input[type="range"]')) {
+  const label = input.labels[0];
+  const output = label.querySelector('output');
+  output.setAttribute('for', input.id);
+  const row = document.createElement('div');
+  row.className = 'adjustment';
+  const track = document.createElement('div');
+  track.className = 'adjustment-track';
+  const name = label.textContent.trim();
+  const steps = [-1, 1].map(direction => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = direction < 0 ? '‹' : '›';
+    button.setAttribute('aria-label', `${direction < 0 ? 'Decrease' : 'Increase'} ${name}`);
+    button.addEventListener('click', () => {
+      if (direction < 0) input.stepDown();
+      else input.stepUp();
+      showAdjustment(input);
+      input.dispatchEvent(new Event('change', {bubbles: true}));
+    });
+    return button;
+  });
+  label.before(row);
+  track.append(input, label);
+  row.append(steps[0], track, steps[1], output);
+  adjustments.set(input, {output, steps});
+  input.addEventListener('input', () => showAdjustment(input));
+  showAdjustment(input);
+}
+
+for (const button of appearanceButtons) {
+  button.addEventListener('click', () => {
+    appearance.value = button.dataset.appearance;
+    appearance.dispatchEvent(new Event('change', {bubbles: true}));
+  });
+}
 
 function siteSettings() { return webDarkSites[site]?.settings; }
 
@@ -39,7 +79,10 @@ function showState(state) {
       const value = dark[input.dataset.dark];
       if (input.type === 'checkbox') input.checked = value;
       else input.value = input.dataset.dark === 'fontFamily' && !dark.useFont ? '' : value;
-      if (input.type === 'range') showDarkValue(input);
+      if (input.type === 'range') showAdjustment(input);
+    }
+    for (const button of appearanceButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.appearance === appearance.value));
     }
     for (const label of darkPanel.querySelectorAll('[data-scheme]')) {
       label.hidden = label.dataset.scheme !== (dark.mode === 1 ? 'dark' : 'light');
@@ -49,13 +92,25 @@ function showState(state) {
   }
   for (const input of paperInputs) {
     input.value = state.paper[input.id];
-    document.querySelector(`#${input.id}-value`).textContent = `${input.value}%`;
+    showAdjustment(input);
   }
 }
 
-function showDarkValue(input) {
-  const suffix = input.dataset.dark === 'textStroke' ? ' px' : '%';
-  input.labels[0].querySelector('output').textContent = input.value + suffix;
+function showAdjustment(input) {
+  const {output, steps} = adjustments.get(input);
+  const min = Number(input.min), max = Number(input.max), value = input.valueAsNumber;
+  input.style.setProperty('--level', `${100 * (value - min) / (max - min)}%`);
+  const key = input.dataset.dark;
+  if (key === 'brightness' || key === 'contrast') {
+    const offset = value - 100;
+    output.value = `${offset > 0 ? '+' : ''}${offset}`;
+  } else {
+    output.value = value === 0 && ['sepia', 'grayscale', 'textStroke'].includes(key) ? 'Off'
+      : input.value + (key === 'textStroke' ? ' px' : '%');
+  }
+  input.setAttribute('aria-valuetext', output.value);
+  steps[0].disabled = value <= min;
+  steps[1].disabled = value >= max;
 }
 
 async function saveDark(settings) {
@@ -93,6 +148,7 @@ async function run(action) {
 try {
   const url = new URL(tab.url);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Open a regular webpage to use these controls.');
+  document.querySelector('#site-name').textContent = url.hostname;
   site = url.protocol + '//' + url.hostname;
   const [{result:initialized}] = await chrome.scripting.executeScript({
     target:{tabId:tab.id}, func:() => typeof globalThis.paperTouchPage === 'function',
@@ -121,7 +177,6 @@ for (const button of modeButtons) {
   }));
 }
 for (const input of darkInputs) {
-  if (input.type === 'range') input.addEventListener('input', () => showDarkValue(input));
   input.addEventListener('change', () => run(async () => {
     const key = input.dataset.dark;
     const value = input.type === 'checkbox' ? input.checked :
@@ -155,10 +210,9 @@ document.querySelector('#dark-reset').addEventListener('click', () => run(async 
 toolbar.addEventListener('change', () => run(async () =>
   showState(await pageCommand('toolbar', toolbar.checked))));
 for (const input of paperInputs) {
-  input.addEventListener('input', () => {
-    document.querySelector(`#${input.id}-value`).textContent = `${input.value}%`;
+  input.addEventListener('change', () => run(async () => {
     const paper = Object.fromEntries(paperInputs.map(control => [control.id, Number(control.value)]));
-    pageCommand('paper', paper).catch(error => { status.textContent = error.message; });
-    chrome.storage.local.set({webPaper:paper}).catch(error => { status.textContent = error.message; });
-  });
+    await chrome.storage.local.set({webPaper:paper});
+    showState(await pageCommand('paper', paper));
+  }));
 }
