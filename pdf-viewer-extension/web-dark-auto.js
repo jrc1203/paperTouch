@@ -44,7 +44,12 @@
   }
   scheme.addEventListener('change', refresh);
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && (changes.webDarkGlobal || changes.webNormalSites)) refresh();
+    if (area !== 'local') return;
+    if (changes.webDarkGlobal && globalThis.paperTouchPage) {
+      globalThis.paperTouchPage('dark-settings',changes.webDarkGlobal.newValue)
+        .catch(error => console.warn('Could not update dark settings.',error));
+    }
+    if (changes.webDarkGlobal || changes.webNormalSites) refresh();
   });
   refresh();
 })();

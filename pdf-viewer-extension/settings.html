@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ρaperτouch Settings</title>
+<link rel="stylesheet" href="settings.css">
+<main>
+  <header>
+    <img src="icons/rho-tau-48.png" alt="" width="44" height="44">
+    <div><h1>ρaperτouch Settings</h1><p id="current-version"></p></div>
+  </header>
+  <section aria-labelledby="updates-heading">
+    <h2 id="updates-heading">Updates</h2>
+    <label class="row" for="schedule">Remind me to check
+      <select id="schedule">
+        <option value="never">Never</option>
+        <option value="weekly">Weekly</option>
+        <option value="monthly">Monthly</option>
+        <option value="quarterly">Quarterly</option>
+      </select>
+    </label>
+    <p id="next-reminder"></p>
+    <div class="row">
+      <span id="folder-label">No update folder selected</span>
+      <button id="choose-folder" type="button">Choose folder</button>
+    </div>
+    <p id="last-check"></p>
+    <p><a href="https://github.com/jrc1203/paperTouch" target="_blank" rel="noopener noreferrer">github.com/jrc1203/paperTouch</a></p>
+    <button id="check-now" class="primary" type="button">Check for updates</button>
+    <div id="consent" class="notice" hidden>
+      <p>Connect to GitHub to check for a new version? This sends a request to the public ρaperτouch repository.</p>
+      <button id="connect" class="primary" type="button">Yes, connect</button>
+      <button id="skip" type="button">No, do not connect</button>
+    </div>
+    <div id="available" class="notice" hidden>
+      <p id="available-version"></p>
+      <p>Install now downloads verified files from GitHub into the selected folder. Save any open annotations before reloading.</p>
+      <button id="install" class="primary" type="button">Install now</button>
+      <a id="manual-download" target="_blank" rel="noopener noreferrer">Download manually</a>
+    </div>
+    <div id="installed" class="notice" hidden>
+      <p id="installed-version"></p>
+      <p>Save any open annotations, then click Reload on the extension card in Chrome Extensions, or restart Chrome.</p>
+      <button id="open-extensions" class="primary" type="button">Open Chrome Extensions</button>
+    </div>
+    <div id="interrupted" class="notice" hidden>
+      <p>An installation was interrupted. Restore the previous files before trying again.</p>
+      <button id="restore" type="button">Restore previous files</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </section>
+  <section id="appearance" aria-labelledby="appearance-heading">
+    <h2 id="appearance-heading">Dark appearance</h2>
+    <div class="appearance-grid">
+      <label>Dark background <input type="color" data-dark-setting="darkSchemeBackgroundColor" value="#181a1b"></label>
+      <label>Dark text <input type="color" data-dark-setting="darkSchemeTextColor" value="#e8e6e3"></label>
+      <label>Light background <input type="color" data-dark-setting="lightSchemeBackgroundColor" value="#dcdad7"></label>
+      <label>Light text <input type="color" data-dark-setting="lightSchemeTextColor" value="#181a1b"></label>
+      <label>Scrollbar <input type="text" data-dark-setting="scrollbarColor" value="auto" maxlength="7"></label>
+      <label>Selection <input type="text" data-dark-setting="selectionColor" value="auto" maxlength="7"></label>
+      <label>Font <select data-dark-setting="fontFamily">
+        <option value="">Page default</option><option value="system-ui">System</option><option>Arial</option>
+        <option>Georgia</option><option>Verdana</option><option value="monospace">Monospace</option>
+      </select></label>
+      <label>Text stroke <input type="range" data-dark-setting="textStroke" min="0" max="1" value="0" step="0.1"><output id="stroke-value">0 px</output></label>
+    </div>
+    <button id="theme-controls" type="button" aria-pressed="true">Theme form controls</button>
+    <p id="appearance-status" role="status"></p>
+  </section>
+</main>
+<script type="module" src="settings.js"></script>
+</html>

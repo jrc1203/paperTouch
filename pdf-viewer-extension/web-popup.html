@@ -5,7 +5,7 @@
 <title>ρaperτouch</title>
 <link rel="stylesheet" href="web-popup.css">
 <main>
-  <header class="desk-header"><h1>ρaper<span class="wordmark-tau">τ</span>ouch</h1><button id="site-name" type="button" aria-pressed="true" title="Toggle automatic Dark for this site"></button></header>
+  <header class="desk-header"><h1>ρaper<span class="wordmark-tau">τ</span>ouch</h1><button id="site-name" type="button" aria-pressed="true" title="Toggle automatic Dark for this site"></button><button id="settings" type="button" aria-label="Settings" title="Settings">⚙</button></header>
   <fieldset id="controls" disabled>
     <legend>Webpage reading mode</legend>
     <div class="modes">
@@ -14,12 +14,6 @@
       <button type="button" data-mode="inverted" aria-pressed="false"><span aria-hidden="true">✦</span>Inverted</button>
       <button type="button" data-mode="dark" aria-pressed="false"><span aria-hidden="true">☾</span>Dark</button>
     </div>
-    <nav class="desk-tabs" aria-label="Dark settings" hidden>
-      <button type="button" data-panel="filter" aria-controls="filter" aria-pressed="true">Filter</button>
-      <button type="button" data-panel="colors" aria-controls="colors" aria-pressed="false">Colors</button>
-      <button type="button" data-panel="more" aria-controls="more" aria-pressed="false">More</button>
-    </nav>
-    <div id="filter">
     <section id="dark-options" aria-label="Dark settings" hidden>
       <div class="appearance" role="group" aria-label="Dark theme appearance">
         <button type="button" data-appearance="1" aria-pressed="true">Dark</button>
@@ -42,24 +36,6 @@
       <label for="grain">Grain <output id="grain-value"></output></label>
       <input id="grain" type="range" min="0" max="100" value="20">
       <button id="paper-reset" type="button">Reset Paper to defaults</button>
-    </section>
-    </div>
-    <section id="colors" aria-label="Dark theme colors" hidden>
-      <label data-scheme="dark">Background <input data-dark="darkSchemeBackgroundColor" type="color"></label>
-      <label data-scheme="dark">Text color <input data-dark="darkSchemeTextColor" type="color"></label>
-      <label data-scheme="light" hidden>Background <input data-dark="lightSchemeBackgroundColor" type="color"></label>
-      <label data-scheme="light" hidden>Text color <input data-dark="lightSchemeTextColor" type="color"></label>
-      <label>Scrollbar color <input data-dark="scrollbarColor" type="text" placeholder="auto or #rrggbb" maxlength="7"></label>
-      <label>Selection color <input data-dark="selectionColor" type="text" placeholder="auto or #rrggbb" maxlength="7"></label>
-    </section>
-    <section id="more" aria-label="Typography and form controls" hidden>
-      <label>Font <select data-dark="fontFamily">
-        <option value="">Page default</option><option value="system-ui">System</option><option>Arial</option>
-        <option>Georgia</option><option>Verdana</option><option value="monospace">Monospace</option>
-      </select></label>
-      <label for="dark-stroke">Text stroke <output></output></label>
-      <input id="dark-stroke" data-dark="textStroke" type="range" min="0" max="1" step="0.1">
-      <button class="toggle-button" type="button" data-dark-toggle="styleSystemControls" aria-pressed="false">Theme form controls</button>
     </section>
     <button id="toolbar" class="markup-toggle" type="button" aria-pressed="false">Show markup toolbar</button>
   </fieldset>

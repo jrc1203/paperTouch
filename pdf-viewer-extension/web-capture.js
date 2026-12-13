@@ -2,6 +2,7 @@
 // Author: JoyRC
 import {drawMarks, imagePdf} from './web-export.js';
 import {loadWebTools} from './web-loader.js';
+import './update-reminders.js';
 
 let exporting = false;
 let lastCapture = -Infinity;

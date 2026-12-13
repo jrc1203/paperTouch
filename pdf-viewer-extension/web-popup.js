@@ -2,6 +2,9 @@
 // Author: JoyRC
 import {loadWebTools} from "./web-loader.js";
 
+document.querySelector('#settings').addEventListener('click', () => {
+  chrome.runtime.openOptionsPage().then(() => window.close()).catch(console.warn);
+});
 const controls = document.querySelector('#controls');
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
 const toolbar = document.querySelector('#toolbar');
@@ -13,7 +16,6 @@ const darkInputs = [...controls.querySelectorAll('[data-dark]')];
 const appearanceButtons = [...darkPanel.querySelectorAll('[data-appearance]')];
 const appearance = darkPanel.querySelector('[data-dark="mode"]');
 const siteButton = document.querySelector('#site-name');
-const formControls = document.querySelector('[data-dark-toggle="styleSystemControls"]');
 let site;
 let dark;
 let webNormalSites = {};
@@ -73,15 +75,7 @@ function showState(state) {
   toolbar.setAttribute('aria-pressed', String(state.toolbar));
   toolbar.textContent = state.toolbar ? 'Hide markup toolbar' : 'Show markup toolbar';
   darkPanel.hidden = state.mode !== 'dark';
-  document.querySelector('.desk-tabs').hidden = state.mode !== 'dark';
-  if (state.mode !== 'dark') {
-    document.querySelector('#filter').hidden = false;
-    document.querySelector('#more').hidden = true;
-    document.querySelector('#colors').hidden = true;
-    for (const button of document.querySelectorAll('[data-panel]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.panel === 'filter'));
-    }
-  }
+  document.querySelector('#dark-reset').hidden = state.mode !== 'dark';
   document.querySelector('#paper-options').hidden = state.mode !== 'paper';
   if (state.dark) {
     dark = state.dark;
@@ -94,10 +88,7 @@ function showState(state) {
     for (const button of appearanceButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.appearance === appearance.value));
     }
-    for (const label of controls.querySelectorAll('[data-scheme]')) {
-      label.hidden = label.dataset.scheme !== (dark.mode === 1 ? 'dark' : 'light');
-    }
-    formControls.setAttribute('aria-pressed',String(dark.styleSystemControls));
+
   }
   for (const input of paperInputs) {
     input.value = state.paper[input.id];
@@ -194,18 +185,7 @@ for (const button of modeButtons) {
     const mode = button.dataset.mode;
     showState(await pageCommand('mode', mode));
     if (mode === 'normal' || mode === 'dark') await saveSiteChoice(mode === 'normal');
-    document.querySelector('[data-panel=filter]').click();
   }));
-}
-const panelButtons = [...controls.querySelectorAll('[data-panel]')];
-for (const button of panelButtons) {
-  button.addEventListener('click', () => {
-    for (const sibling of panelButtons) {
-      const selected = sibling === button;
-      sibling.setAttribute('aria-pressed', String(selected));
-      document.getElementById(sibling.dataset.panel).hidden = !selected;
-    }
-  });
 }
 for (const input of darkInputs) {
   input.addEventListener('change', () => run(async () => {
@@ -234,8 +214,6 @@ siteButton.addEventListener('click', () => run(async () => {
     showState(result ?? await pageCommand('status'));
   }
 }));
-formControls.addEventListener('click', () => run(() =>
-  saveDark({...dark,styleSystemControls:!dark.styleSystemControls})));
 document.querySelector('#dark-reset').addEventListener('click', () => run(async () => {
   const state = await pageCommand('dark-settings',null);
   await saveDark(state.dark);

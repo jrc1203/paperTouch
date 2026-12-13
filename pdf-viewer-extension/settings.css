@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: MIT | Author: JoyRC */
+:root { color-scheme: light; background:#f8f0e2; color:#382b24; font:15px/1.5 system-ui,sans-serif; }
+body { margin:0; }
+main { width:min(700px,calc(100% - 36px)); margin:32px auto; }
+header { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+h1,h2 { margin:0; font-family:Georgia,serif; }
+h1 { font-size:clamp(22px,5vw,32px); }
+h2 { font-size:22px; margin-bottom:12px; }
+p { margin:8px 0; overflow-wrap:anywhere; }
+header p, #next-reminder, #last-check { color:#715c4d; }
+section { margin-bottom:16px; border:1px solid #d8c3ab; border-radius:20px; background:#fff8ed; padding:20px; }
+.row { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin:10px 0; }
+button,select,input[type="text"] { font:inherit; color:inherit; background:#fffaf3; border:1px solid #baa28c;
+  border-radius:11px; padding:7px 11px; }
+button { cursor:pointer; }
+button:hover:not(:disabled) { border-color:#705039; }
+button:disabled { opacity:.55; cursor:default; }
+button.primary, button[aria-pressed="true"] { background:#705039; color:#fff8ed; border-color:#705039; }
+a { color:#68482f; }
+.notice { margin-top:12px; padding:12px; background:#f4e7d6; border-radius:12px; }
+.notice a { display:inline-block; margin:6px; }
+.notice button { margin:3px 3px 3px 0; }
+.appearance-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:12px 20px; margin-bottom:14px; }
+.appearance-grid label { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+.appearance-grid input[type="text"] { width:90px; }
+.appearance-grid input[type="range"] { width:86px; accent-color:#705039; }
+p:empty { display:none; }
+[hidden] { display:none!important; }

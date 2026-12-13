@@ -15,7 +15,7 @@ main { padding: 14px 18px; }
 .desk-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 h1 { margin: 0; font: 600 22px Georgia, serif; }
 #site-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-#site-name[aria-pressed="true"], .toggle-button[aria-pressed="true"] { color: var(--accent); }
+#site-name[aria-pressed="true"] { color: var(--accent); }
 fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 legend { margin-bottom: 7px; color: var(--muted); padding: 0; }
 .modes { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
@@ -38,8 +38,6 @@ details .check { justify-content: flex-start; }
 .appearance { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 10px 0; }
 .adjustment { display: grid; grid-template-columns: 30px minmax(0,1fr) 30px; gap: 2px 7px; margin: 8px 0; }
 .adjustment button { height: 30px; padding: 0; font-size: 20px; line-height: 1; }
-.desk-tabs { display: flex; gap: 6px; margin: 11px 0 8px; }
-.desk-tabs button { min-width: 76px; }
 .adjustment-track { position: relative; min-width: 0; height: 30px; }
 .adjustment-track label { position: absolute; inset: 0; display: grid; place-items: center;
   pointer-events: none; margin: 0; font-weight: 500; }
@@ -50,13 +48,10 @@ details .check { justify-content: flex-start; }
 }
 .adjustment-track input::-webkit-slider-thumb { appearance: none; width: 2px; height: 28px; background: transparent; }
 .markup-toggle { display: block; width: 100%; margin-top: 10px; min-height: 38px; }
-.toggle-button { display: block; width: 100%; margin-top: 10px; }
 .wordmark-tau { font-size: 1.23em; line-height: .85; }
 .adjustment output { grid-column: 2; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
-#more select { max-width: 145px; }
-#colors label, #more > label:not(.adjustment-track label) { justify-content: space-between; }
-#colors input[type="text"] { box-sizing: border-box; width: 120px; }
-#colors input[type="color"] { padding: 0; width: 32px; height: 24px; }
 [hidden] { display: none !important; }
 #status { margin: 8px 0 0; color: var(--muted); }
 #status:empty { display: none; }
+
+#settings { flex:0 0 36px; min-height:36px; padding:0; font-size:19px; }

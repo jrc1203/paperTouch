@@ -26,7 +26,17 @@ Open a regular webpage and click **ρaperτouch** in Chrome’s toolbar.
 
 ## 🔄 Update on any computer
 
-Download the latest **`main`** source from GitHub, or run `git pull --ff-only` if you cloned it. Update the same unpacked folder, then open `chrome://extensions`, click **Reload** on ρaperτouch’s card, and reopen the tabs you want to use.
+1. Open the extension popup and click **Settings**. Under **Updates**, choose the same folder you loaded in Chrome and allow write access if prompted.
+2. Choose **Weekly**, **Monthly**, **Quarterly**, or **Never** for reminders. A reminder stays local. Use **Yes, connect** to let the extension check the public GitHub repository.
+3. If a newer version is available, click **Install now**. Save any open annotations, then reload the extension in `chrome://extensions` or restart Chrome. Saved preferences stay with the same installation.
+
+If Chrome blocks folder access, use **Download manually** and copy the
+files into the existing unpacked folder before reloading. Git users can
+also run `git pull --ff-only` from their checkout.
+
+To make an update available, push the finished commit to **main** and
+tag that commit with the exact manifest version, for example `v0.1.44`.
+The updater reads public tags and downloads files from the selected commit.
 
 Dark Reader’s Dynamic site rules are bundled with the extension. Upstream
 updates the rules as websites change. For maintenance, choose a reviewed
