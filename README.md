@@ -47,10 +47,9 @@ version and its local changes under review when updating the engine itself.
 
 ## Credits
 
-Created by **Joydeep Roy Chowdhury (JoyRC)**.
-
 - [Mozilla PDF.js](https://github.com/mozilla/pdf.js) renders PDFs and their text layer.
 - [Dark Reader](https://github.com/darkreader/darkreader) powers the dynamic webpage theme.
 - [Chromium](https://github.com/chromium/chromium) served as a reference for PDF viewer behavior and layout.
+- Lovely CODEX by OpenAI (SOL).
 
 See the [third-party notices](pdf-viewer-extension/THIRD_PARTY_NOTICES.md) for versions and licenses.
