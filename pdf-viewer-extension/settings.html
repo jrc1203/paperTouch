@@ -9,6 +9,16 @@
     <img src="icons/rho-tau-48.png" alt="" width="44" height="44">
     <div><h1>ρaperτouch Settings</h1><p id="current-version"></p></div>
   </header>
+  <section id="getting-started" aria-labelledby="tour-heading">
+    <h2 id="tour-heading">Getting started</h2>
+    <button id="start-tour" type="button">Take the guided tour</button>
+    <div id="tour-demo" hidden>
+      <p>Practice on this sample.</p>
+      <button id="try-paper" type="button" aria-pressed="false">Paper mode</button>
+      <button id="try-markup" type="button" aria-pressed="false">Highlight a line</button>
+      <div id="tour-sample"><span>A good idea is worth marking for later.</span></div>
+    </div>
+  </section>
   <section aria-labelledby="updates-heading">
     <h2 id="updates-heading">Updates</h2>
     <label class="row" for="schedule">Remind me to check
@@ -68,5 +78,17 @@
     <p id="appearance-status" role="status"></p>
   </section>
 </main>
+<aside id="tour-card" aria-label="Guided tour" hidden>
+  <div class="row"><small id="tour-count"></small><button id="tour-close" type="button">Skip tour</button></div>
+  <div id="tour-message" aria-live="polite">
+    <h2 id="tour-title" tabindex="-1"></h2>
+    <p id="tour-copy"></p>
+  </div>
+  <div class="row">
+    <button id="tour-back" type="button">Previous</button>
+    <button id="tour-next" class="primary" type="button">Next</button>
+  </div>
+</aside>
+<script type="module" src="tour.js"></script>
 <script type="module" src="settings.js"></script>
 </html>

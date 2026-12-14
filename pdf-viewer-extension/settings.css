@@ -26,3 +26,14 @@ a { color:#68482f; }
 .appearance-grid input[type="range"] { width:86px; accent-color:#705039; }
 p:empty { display:none; }
 [hidden] { display:none!important; }
+
+#tour-card { position:fixed; z-index:2; box-sizing:border-box; width:min(312px,calc(100vw - 24px));
+  max-height:calc(100dvh - 24px); overflow:auto; padding:12px 16px;
+  border:1px solid #bd9f83; border-radius:16px; background:#fffaf3; box-shadow:0 8px 30px #382b243b; }
+#tour-card .row { margin:0; }
+#tour-card h2 { font-size:19px; margin:7px 0 0; }
+#tour-count { color:#715c4d; font-variant-numeric:tabular-nums; }
+.tour-target { outline:2px solid #946347; outline-offset:4px; }
+#tour-sample { margin-top:12px; padding:12px; border:1px solid #d8c3ab; border-radius:8px; background:white; }
+#tour-sample.paper { background:#f4ecd8; }
+#tour-sample.highlight span { background:#f5d875; }

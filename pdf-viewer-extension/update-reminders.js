@@ -44,3 +44,8 @@ chrome.storage.onChanged.addListener((changes,area) => {
 });
 chrome.runtime.onStartup.addListener(() => syncReminder().catch(report));
 chrome.runtime.onInstalled.addListener(() => syncReminder().catch(report));
+
+chrome.runtime.onInstalled.addListener(({reason}) => {
+  if (reason !== 'install') return;
+  chrome.tabs.create({url:chrome.runtime.getURL('settings.html?tour=1')}).catch(report);
+});
