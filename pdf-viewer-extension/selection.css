@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: MIT | Author: JoyRC */
+:root[data-papertouch-selection="black"] ::selection {
+  background: #111 !important;
+  color: #fff !important;
+}
+:root[data-papertouch-selection="red"] ::selection {
+  background: #ed7885 !important;
+  color: #252024 !important;
+}
+:root[data-papertouch-selection="chrome"] ::selection {
+  background: Highlight !important;
+  color: HighlightText !important;
+}
+/* PDF.js displays actual page text on canvas beneath a transparent selection layer. */
+:root[data-papertouch-selection="chrome"] .textLayer ::selection {
+  background: color-mix(in srgb, Highlight 45%, transparent) !important;
+  color: transparent !important;
+}

@@ -14,13 +14,31 @@ let folder;
 let update;
 let busy = false;
 
+const selection = get('selection-preset');
+const {selectionPreset = 'black'} = await chrome.storage.local.get('selectionPreset');
+selection.value = selectionPreset;
+selection.addEventListener('change', () => {
+  chrome.storage.local.set({selectionPreset:selection.value}).catch(error => {
+    status.textContent = error.message;
+  });
+});
+get('auto-check').addEventListener('click', () => run(async () => {
+  const enabled = get('auto-check').getAttribute('aria-pressed') !== 'true';
+  await reschedule({updateAutoCheck:enabled});
+  if (enabled) get('consent').hidden = true;
+}));
+
 get('current-version').textContent = `Version ${version}`;
 
 async function render() {
-  const {updateSchedule,updateNextAt,updateLastCheck,updateCandidate,updateDue} =
-    await chrome.storage.local.get(['updateSchedule','updateNextAt','updateLastCheck','updateCandidate','updateDue']);
+  const {updateSchedule,updateNextAt,updateLastCheck,updateCandidate,updateDue,updateAutoCheck} =
+    await chrome.storage.local.get(['updateSchedule','updateNextAt','updateLastCheck','updateCandidate','updateDue','updateAutoCheck']);
   schedule.value = Object.hasOwn(intervals,updateSchedule) ? updateSchedule : 'never';
-  get('next-reminder').textContent = updateDue ? 'An update check is due.' :
+  const automatic = updateAutoCheck === true;
+  get('auto-check').setAttribute('aria-pressed', String(automatic));
+  get('auto-check').textContent = automatic ? 'On' : 'Off';
+  schedule.disabled = automatic;
+  get('next-reminder').textContent = automatic ? 'Automatic checks run weekly.' : updateDue ? 'An update check is due.' :
     updateNextAt && schedule.value !== 'never' ? `Next reminder on ${new Date(updateNextAt).toLocaleDateString()}` : '';
   get('last-check').textContent = updateLastCheck ? `Last checked on ${new Date(updateLastCheck).toLocaleDateString()}` : '';
   get('folder-label').textContent = folder ? `Selected folder · ${folder.name}` : 'No update folder selected';
@@ -41,7 +59,7 @@ async function render() {
     }
   }
   if (ready) get('installed-version').textContent = `Version ${journal.version} is ready to load.`;
-  return updateDue && !ready && !interrupted;
+  return !automatic && updateDue && !ready && !interrupted;
 }
 
 function reschedule(extra = {}) {
@@ -154,7 +172,7 @@ try {
 }
 
 chrome.storage.onChanged.addListener((changes,area) => {
-  if (area === 'local' && changes.updateDue && !busy) {
+  if (area === 'local' && (changes.updateDue || changes.updateCandidate || changes.updateLastCheck || changes.updateAutoCheck) && !busy) {
     render().then(due => {
       if (due) get('consent').hidden = false;
     }).catch(error => { status.textContent = error.message; });

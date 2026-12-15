@@ -25,16 +25,20 @@
 
   async function sync() {
     const requested = ++revision;
-    const {webDarkGlobal, webNormalSites} = await chrome.storage.local.get(['webDarkGlobal','webNormalSites']);
+    const {webDarkGlobal, webNormalSites, webThemeEnabled, webThemeMode, webPaper} =
+      await chrome.storage.local.get(['webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode','webPaper']);
     if (requested !== revision) return;
-    const dark = scheme.matches && webNormalSites?.[hostname] !== true &&
-      (globalThis.paperTouchDark?.isActive() || !usesNativeDark());
-    if (dark && !globalThis.paperTouchPage) {
+    let mode = webThemeEnabled && webNormalSites?.[hostname] !== true ? webThemeMode : 'normal';
+    if (!['paper','inverted','dark'].includes(mode)) mode = 'normal';
+    if (mode === 'dark' && !globalThis.paperTouchDark?.isActive() && usesNativeDark()) {
+      mode = 'normal';
+    }
+    if (mode !== 'normal' && !globalThis.paperTouchPage) {
       const result = await chrome.runtime.sendMessage({type:'paperTouch-load-web-tools'});
       if (result?.error) throw new Error(result.error);
     }
     if (requested === revision) {
-      return globalThis.paperTouchPage?.('system-mode',{dark,settings:webDarkGlobal});
+      return globalThis.paperTouchPage?.('global-mode', {mode, dark:webDarkGlobal, paper:webPaper});
     }
   }
 
@@ -45,11 +49,8 @@
   scheme.addEventListener('change', refresh);
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    if (changes.webDarkGlobal && globalThis.paperTouchPage) {
-      globalThis.paperTouchPage('dark-settings',changes.webDarkGlobal.newValue)
-        .catch(error => console.warn('Could not update dark settings.',error));
-    }
-    if (changes.webDarkGlobal || changes.webNormalSites) refresh();
+    if (['webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode','webPaper']
+        .some(key => changes[key])) refresh();
   });
   refresh();
 })();

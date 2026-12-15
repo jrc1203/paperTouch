@@ -55,3 +55,12 @@ details .check { justify-content: flex-start; }
 #status:empty { display: none; }
 
 #settings { flex:0 0 36px; min-height:36px; padding:0; font-size:19px; }
+
+#web-power { border: 1px solid var(--accent); border-radius: 999px; padding: 3px 9px; }
+#web-power[aria-checked="true"] { color: #fff; background: var(--accent); }
+
+#paper-settings { margin-top: 12px; }
+#paper-settings h2 { font-size: 15px; margin-bottom: 4px; }
+#paper-settings label { display: flex; justify-content: space-between; }
+#paper-settings input { display: block; width: 100%; margin: 4px 0 9px; accent-color: var(--active); }
+.paper-presets { display: flex; gap: 6px; margin-bottom: 10px; }

@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
 import {loadWebTools} from "./web-loader.js";
+import {initPaperSettings} from './reading-preferences.js';
+import {STORAGE_KEY} from './reading-modes.js';
+import {compareVersions} from './update-source.js';
 
 document.querySelector('#settings').addEventListener('click', () => {
   chrome.runtime.openOptionsPage().then(() => window.close()).catch(console.warn);
 });
+const updateNotice = document.querySelector('#update-available');
+updateNotice.addEventListener('click', () => document.querySelector('#settings').click());
+chrome.storage.local.get('updateCandidate').then(({updateCandidate}) => {
+  if (!updateCandidate) return;
+  updateNotice.hidden = compareVersions(updateCandidate.version, chrome.runtime.getManifest().version) <= 0;
+}).catch(console.warn);
+
 const controls = document.querySelector('#controls');
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
 const toolbar = document.querySelector('#toolbar');
@@ -19,6 +29,20 @@ const siteButton = document.querySelector('#site-name');
 let site;
 let dark;
 let webNormalSites = {};
+let webThemeEnabled = false;
+let webThemeMode = 'normal';
+const power = document.querySelector('#web-power');
+
+function showPower() {
+  power.setAttribute('aria-checked', String(webThemeEnabled));
+  power.textContent = webThemeEnabled ? 'On' : 'Off';
+}
+
+async function syncTheme() {
+  await chrome.scripting.executeScript({target:{tabId:tab.id},
+    func:() => globalThis.paperTouchSyncSystem?.()});
+  showState(await pageCommand('status'));
+}
 
 const adjustments = new Map();
 for (const input of controls.querySelectorAll('input[type="range"]')) {
@@ -71,12 +95,12 @@ async function pageCommand(command, value = null) {
 }
 
 function showState(state) {
-  for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
+  for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === webThemeMode));
   toolbar.setAttribute('aria-pressed', String(state.toolbar));
   toolbar.textContent = state.toolbar ? 'Hide markup toolbar' : 'Show markup toolbar';
-  darkPanel.hidden = state.mode !== 'dark';
-  document.querySelector('#dark-reset').hidden = state.mode !== 'dark';
-  document.querySelector('#paper-options').hidden = state.mode !== 'paper';
+  darkPanel.hidden = webThemeMode !== 'dark';
+  document.querySelector('#dark-reset').hidden = webThemeMode !== 'dark';
+  document.querySelector('#paper-options').hidden = webThemeMode !== 'paper';
   if (state.dark) {
     dark = state.dark;
     for (const input of darkInputs) {
@@ -129,7 +153,7 @@ function showSiteChoice() {
   const follows = webNormalSites[site] !== true;
   siteButton.textContent = (follows ? '✓ ' : '× ') + site;
   siteButton.setAttribute('aria-pressed',String(follows));
-  siteButton.setAttribute('aria-label', follows ? `Use Normal on ${site}` : `Follow system on ${site}`);
+  siteButton.setAttribute('aria-label', follows ? `Use Normal on ${site}` : `Use global mode on ${site}`);
 }
 
 function serialize(node) {
@@ -142,10 +166,14 @@ function serialize(node) {
 
 async function initializeMarkup() {
   const source = new DOMParser().parseFromString(await (await fetch('viewer.html')).text(), 'text/html');
+  const tray = source.querySelector('#annotation-panel-template').content.firstElementChild;
+  tray.querySelector('[data-tool="delete"]').before(
+      document.querySelector('#web-note-tool').content.firstElementChild.cloneNode(true));
+  tray.querySelector('#annotation-erasers select')?.closest('label').remove();
   await pageCommand('init', {
-    tray:serialize(source.querySelector('#annotation-panel-template').content.firstElementChild),
+    tray:serialize(tray),
     history:[...source.querySelector('#annotation-history').children].map(serialize),
-    note:serialize(source.querySelector('#annotation-note-dialog')),
+    note:serialize(document.querySelector('#web-note-dialog').content.firstElementChild),
     laser:serialize(source.querySelector('#laser-toggle')),
   });
 }
@@ -163,75 +191,123 @@ async function run(action) {
 }
 
 
-try {
-  const url = new URL(tab.url);
-  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Open a regular webpage to use these controls.');
-  document.querySelector('#site-name').textContent = url.hostname;
-  site = url.hostname;
-  await loadWebTools({tabId:tab.id});
-  await chrome.scripting.executeScript({target:{tabId:tab.id},files:['web-dark-auto.js']});
-  const stored = await chrome.storage.local.get(['webPaper','webDarkGlobal','webNormalSites']);
-  ({webNormalSites = {}} = stored);
-  showSiteChoice();
-  await pageCommand('dark-settings', stored.webDarkGlobal);
-  showState(await pageCommand('paper', stored.webPaper));
-  controls.disabled = false;
-} catch {
-  status.textContent = 'Webpage controls are unavailable here. Use the viewer toolbar for PDFs.';
+async function isPdfTab() {
+  if (!tab?.id) return false;
+  if (tab.url === chrome.runtime.getURL('viewer.html')) return true;
+  return chrome.runtime.sendMessage({type:'paperTouch-is-pdf', tabId:tab.id}).catch(() => false);
 }
 
-for (const button of modeButtons) {
-  button.addEventListener('click', () => run(async () => {
-    const mode = button.dataset.mode;
-    showState(await pageCommand('mode', mode));
-    if (mode === 'normal' || mode === 'dark') await saveSiteChoice(mode === 'normal');
-  }));
-}
-for (const input of darkInputs) {
-  input.addEventListener('change', () => run(async () => {
-    const key = input.dataset.dark;
-    const value = input.type === 'checkbox' ? input.checked :
-      input.type === 'range' || key === 'mode' ? Number(input.value) : input.value.trim();
-    if (input.type === 'text' && !/^(auto|#[0-9a-f]{6})$/i.test(value)) {
-      input.value = dark[key];
-      throw new Error('Enter auto or a six-digit hex color such as #445566.');
+async function showPdfControls() {
+  controls.hidden = true;
+  power.hidden = true;
+  siteButton.hidden = true;
+  const panel = document.querySelector('#pdf-controls');
+  const paper = panel.querySelector('#paper-settings');
+  const buttons = panel.querySelectorAll('[data-pdf-mode]');
+  function showMode(value) {
+    const mode = value === 'night-paper' ? 'inverted' : value || 'normal';
+    paper.hidden = mode !== 'paper';
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.dataset.pdfMode === mode));
     }
-    const settings = {...dark,[key]:value};
-    if (key === 'fontFamily') settings.useFont = Boolean(value);
-    if (input.type === 'text') settings[key] = value.toLowerCase();
-    await saveDark(settings);
-  }));
-}
-siteButton.addEventListener('click', () => run(async () => {
-  const normal = webNormalSites[site] !== true;
-  await saveSiteChoice(normal);
-  if (normal) showState(await pageCommand('mode','normal'));
-  else {
-    await pageCommand('resume-system');
-    const [{result}] = await chrome.scripting.executeScript({
-      target:{tabId:tab.id},func:() => globalThis.paperTouchSyncSystem?.(),
-    });
-    showState(result ?? await pageCommand('status'));
   }
-}));
-document.querySelector('#dark-reset').addEventListener('click', () => run(async () => {
-  const state = await pageCommand('dark-settings',null);
-  await saveDark(state.dark);
-}));
-toolbar.addEventListener('click', () => run(async () => {
-  const enabled = toolbar.getAttribute('aria-pressed') !== 'true';
-  if (enabled) await initializeMarkup();
-  showState(await pageCommand('toolbar', enabled));
-}));
-document.querySelector('#paper-reset').addEventListener('click', () => run(async () => {
-  const state = await pageCommand('paper', null);
-  await chrome.storage.local.set({webPaper:state.paper});
-  showState(state);
-}));
-for (const input of paperInputs) {
-  input.addEventListener('change', () => run(async () => {
-    const paper = Object.fromEntries(paperInputs.map(control => [control.id, Number(control.value)]));
-    await chrome.storage.local.set({webPaper:paper});
-    showState(await pageCommand('paper', paper));
+  function selectMode(mode) {
+    return chrome.storage.local.set({[STORAGE_KEY]:mode}).catch(error => {
+      status.textContent = 'Could not save PDF reading mode.';
+      console.warn(error);
+    });
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[STORAGE_KEY]) showMode(changes[STORAGE_KEY].newValue);
+  });
+  const saved = await chrome.storage.local.get(STORAGE_KEY);
+  showMode(saved[STORAGE_KEY]);
+  initPaperSettings(paper, () => selectMode('paper'));
+  for (const button of buttons) button.addEventListener('click', () => selectMode(button.dataset.pdfMode));
+  panel.hidden = false;
+}
+
+if (await isPdfTab()) await showPdfControls();
+else await initWebControls();
+
+async function initWebControls() {
+  try {
+    const url = new URL(tab.url);
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Open a regular webpage to use these controls.');
+    document.querySelector('#site-name').textContent = url.hostname;
+    site = url.hostname;
+    await loadWebTools({tabId:tab.id});
+    await chrome.scripting.executeScript({target:{tabId:tab.id},files:['web-dark-auto.js']});
+    const stored = await chrome.storage.local.get(['webPaper','webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode']);
+    ({webNormalSites = {}, webThemeEnabled = false, webThemeMode = 'normal'} = stored);
+    showPower();
+    showSiteChoice();
+    await pageCommand('dark-settings', stored.webDarkGlobal);
+    showState(await pageCommand('paper', stored.webPaper));
+    await syncTheme();
+    power.disabled = false;
+    controls.disabled = false;
+  } catch {
+    status.textContent = 'Reading controls are unavailable on this tab.';
+  }
+
+  for (const button of modeButtons) {
+    button.addEventListener('click', () => run(async () => {
+      webThemeMode = button.dataset.mode;
+      await chrome.storage.local.set({webThemeMode});
+      await syncTheme();
+    }));
+  }
+  for (const input of darkInputs) {
+    input.addEventListener('change', () => run(async () => {
+      const key = input.dataset.dark;
+      const value = input.type === 'checkbox' ? input.checked :
+        input.type === 'range' || key === 'mode' ? Number(input.value) : input.value.trim();
+      if (input.type === 'text' && !/^(auto|#[0-9a-f]{6})$/i.test(value)) {
+        input.value = dark[key];
+        throw new Error('Enter auto or a six-digit hex color such as #445566.');
+      }
+      const settings = {...dark,[key]:value};
+      if (key === 'fontFamily') settings.useFont = Boolean(value);
+      if (input.type === 'text') settings[key] = value.toLowerCase();
+      await saveDark(settings);
+    }));
+  }
+  siteButton.addEventListener('click', () => run(async () => {
+    await saveSiteChoice(webNormalSites[site] !== true);
+    await syncTheme();
   }));
+  power.addEventListener('click', () => run(async () => {
+    power.disabled = true;
+    try {
+      webThemeEnabled = !webThemeEnabled;
+      await chrome.storage.local.set({webThemeEnabled});
+      showPower();
+      await syncTheme();
+    } finally {
+      power.disabled = false;
+    }
+  }));
+  document.querySelector('#dark-reset').addEventListener('click', () => run(async () => {
+    const state = await pageCommand('dark-settings',null);
+    await saveDark(state.dark);
+  }));
+  toolbar.addEventListener('click', () => run(async () => {
+    const enabled = toolbar.getAttribute('aria-pressed') !== 'true';
+    if (enabled) await initializeMarkup();
+    showState(await pageCommand('toolbar', enabled));
+  }));
+  document.querySelector('#paper-reset').addEventListener('click', () => run(async () => {
+    const state = await pageCommand('paper', null);
+    await chrome.storage.local.set({webPaper:state.paper});
+    showState(state);
+  }));
+  for (const input of paperInputs) {
+    input.addEventListener('change', () => run(async () => {
+      const paper = Object.fromEntries(paperInputs.map(control => [control.id, Number(control.value)]));
+      await chrome.storage.local.set({webPaper:paper});
+      showState(await pageCommand('paper', paper));
+    }));
+  }
+
 }

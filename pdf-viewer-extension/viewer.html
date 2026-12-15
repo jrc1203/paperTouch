@@ -6,6 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ρaperτouch</title>
     <link rel="stylesheet" href="viewer.css">
+    <link rel="stylesheet" href="selection.css">
+    <script src="selection.js" defer></script>
     <script type="module" src="viewer.js"></script>
   </head>
   <body>
@@ -47,6 +49,9 @@
         <button id="presentation-spread" class="icon-button" type="button" aria-pressed="false" title="Two-page view" aria-label="Two-page view" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg>
         </button>
+        <button id="presentation-continuous" class="icon-button" type="button" aria-pressed="false" title="Continuous scrolling" aria-label="Continuous scrolling" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m-4-14 4-4 4 4m-8 10 4 4 4-4"/></svg>
+        </button>
         <button id="show-find" class="icon-button" type="button" title="Find in document" aria-label="Find in document" aria-controls="find-bar" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
         </button>
@@ -68,16 +73,14 @@
       </div>
       </div>
       <div class="tool-group file-tools" aria-label="File actions">
+        <button id="my-bookmarks" class="icon-button" type="button" popovertarget="bookmark-panel" title="My Bookmarks" aria-label="My Bookmarks" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z"/></svg>
+        </button>
         <button id="download" class="icon-button" type="button" title="Download" aria-label="Download">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>
         </button>
         <button id="print" class="icon-button" type="button" title="Print" aria-label="Print">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3M7 17H6a2 2 0 0 1-2-2v-4a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v4a2 2 0 0 1-2 2h-1"/><rect x="7" y="14" width="10" height="7" rx="2"/><path d="M16 11h1"/></svg>
-        </button>
-        <button id="reading-mode" class="icon-button" type="button" aria-label="Reading mode: Normal">N</button>
-        <button id="paper-settings-toggle" class="icon-button" type="button" popovertarget="paper-settings"
-            title="Paper settings" aria-label="Paper settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </button>
         <button type="button" class="icon-button more-tools" popovertarget="viewer-options"
             aria-label="More viewer options" title="More viewer options">
@@ -92,9 +95,6 @@
       <button class="icon-button" type="button" data-tool="highlight" aria-pressed="false" title="Highlighter" aria-label="Highlighter">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="highlighter-body" d="M6 15 16 4q1-1 2 0l3 3q1 1 0 2L11 20Z"/><path d="m6 15-2 4 3 2 4-1m3-11 3 3"/></svg>
       </button>
-      <button class="icon-button" type="button" data-tool="note" aria-pressed="false" title="Place a note" aria-label="Place a note">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-7l-5 3v-3a3 3 0 0 1-1-3V8a3 3 0 0 1 3-3Z"/><path d="M8 10h8m-8 3h5"/></svg>
-      </button>
       <button class="icon-button" type="button" data-tool="delete" aria-pressed="false" title="Eraser" aria-label="Eraser">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-9 9H8l-4-4a2 2 0 0 1 0-3Zm4-4 8 8m-5 3h9"/></svg>
       </button>
@@ -104,6 +104,9 @@
       <div id="annotation-erasers" class="annotation-picker" role="group" aria-label="Eraser mode" hidden>
         <button type="button" data-erase="whole" aria-pressed="true">Whole mark</button>
         <button type="button" data-erase="area" aria-pressed="false">Touched area</button>
+        <label>Eraser size <select aria-label="Eraser size">
+          <option value="3">Small</option><option value="6" selected>Medium</option><option value="12">Large</option>
+        </select></label>
       </div>
       <div id="annotation-style" hidden>
         <button id="annotation-size-toggle" class="icon-button" type="button" title="Thickness"
@@ -114,24 +117,12 @@
         <div id="annotation-colors" class="annotation-picker" role="group" aria-label="Color choices" hidden></div>
       </div>
     </section></template>
-    <dialog id="annotation-note-dialog" aria-label="PDF note">
-      <form method="dialog">
-        <label for="annotation-note-text">Note</label>
-        <textarea id="annotation-note-text" rows="5" maxlength="4000"></textarea>
-        <div class="print-actions">
-          <button type="submit" value="delete">Delete</button>
-          <button type="submit" value="cancel">Cancel</button>
-          <button type="submit" value="save">Save note</button>
-        </div>
-      </form>
-    </dialog>
     <section id="viewer-options" popover aria-label="Viewer options">
       <button id="book-mode" type="button" aria-pressed="false">Book turns</button>
       <button id="two-page" type="button" aria-pressed="false">Two-page view</button>
       <label class="menu-setting"><input id="annotation-recovery" type="checkbox"> Restore annotation drafts</label>
       <hr>
       <button id="presentation" type="button" popovertarget="viewer-options" popovertargetaction="hide">Present</button>
-      <button id="presentation-continuous" type="button" aria-pressed="false" hidden>Continuous scrolling</button>
       <button id="show-document-properties" type="button">Document Properties</button>
       <hr id="native-viewer-divider" hidden>
       <button id="fallback" type="button" hidden>Open in Chrome Viewer</button>
@@ -154,7 +145,9 @@
         <nav class="sidebar-tabs" aria-label="Sidebar panels">
           <button id="show-thumbnails" class="icon-button" type="button" aria-pressed="true" aria-label="Thumbnails" title="Thumbnails"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="m7 16 4-4 3 3 2-2 2 3"/><circle cx="15.5" cy="9" r="1"/></svg></button>
           <button id="show-outline" class="icon-button" type="button" aria-pressed="false" aria-label="Outline" title="Outline"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 8h6m-6 4h6m-6 4h6M7.5 8h.1m-.1 4h.1m-.1 4h.1"/></svg></button>
+          <button id="show-marks" class="icon-button" type="button" aria-pressed="false" aria-label="My Marks" title="My Marks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 16 10-11 4 4L9 20H5Zm8-9 4 4"/></svg></button>
         </nav>
+        <div id="marks-panel" hidden><strong>My Marks</strong><div id="mark-list"></div></div>
         <div id="thumbnail-panel"></div>
         <div id="outline-panel" hidden></div>
       </aside>
@@ -176,20 +169,11 @@
         </div>
       </form>
     </dialog>
-    <section id="paper-settings" popover aria-label="Paper settings">
-      <label for="paper-tint">Paper tint <output for="paper-tint">100%</output></label>
-      <input id="paper-tint" type="range" min="0" max="150" value="100">
-      <label for="paper-grain">Paper grain <output for="paper-grain">16%</output></label>
-      <input id="paper-grain" type="range" min="0" max="100" value="16">
-      <label for="paper-marks">Age marks <output for="paper-marks">50%</output></label>
-      <input id="paper-marks" type="range" min="0" max="100" value="50">
-      <label for="paper-nicks">Edge nicks <output for="paper-nicks">80%</output></label>
-      <input id="paper-nicks" type="range" min="0" max="100" value="80">
-      <label for="paper-burn">Scorched edges <output for="paper-burn">22%</output></label>
-      <input id="paper-burn" type="range" min="0" max="100" value="22">
-      <label for="paper-fold">Folded corners <output for="paper-fold">0%</output></label>
-      <input id="paper-fold" type="range" min="0" max="100" value="0">
-      <button id="paper-defaults" type="button">Reset to defaults</button>
+    <section id="bookmark-panel" popover aria-label="My Bookmarks">
+      <strong>My Bookmarks</strong>
+      <button id="save-bookmark" type="button">Bookmark current page</button>
+      <div id="bookmark-list"></div>
+      <p id="bookmark-status" role="status"></p>
     </section>
     <div id="laser-dot" aria-hidden="true" hidden></div>
     <svg id="laser-trail" aria-hidden="true"></svg>

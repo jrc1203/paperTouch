@@ -11,6 +11,7 @@
   </header>
   <section id="getting-started" aria-labelledby="tour-heading">
     <h2 id="tour-heading">Getting started</h2>
+    <p><a href="whats-new.html">What’s new</a></p>
     <button id="start-tour" type="button">Take the guided tour</button>
     <div id="tour-demo" hidden>
       <p>Practice on this sample.</p>
@@ -29,6 +30,11 @@
         <option value="quarterly">Quarterly</option>
       </select>
     </label>
+    <div class="row">
+      <span>Check GitHub every week</span>
+      <button id="auto-check" type="button" aria-pressed="false" aria-label="Check GitHub automatically every week">Off</button>
+    </div>
+    <p>When enabled, paperTouch checks public GitHub tags in the background. You still choose when to install.</p>
     <p id="next-reminder"></p>
     <div class="row">
       <span id="folder-label">No update folder selected</span>
@@ -59,6 +65,16 @@
     </div>
     <p id="status" role="status" aria-live="polite"></p>
   </section>
+  <section aria-labelledby="selection-heading">
+    <h2 id="selection-heading">Text selection</h2>
+    <label class="row" for="selection-preset">Selection color on webpages and PDFs
+      <select id="selection-preset">
+        <option value="black">Black</option>
+        <option value="red">Red</option>
+        <option value="chrome">Chrome default</option>
+      </select>
+    </label>
+  </section>
   <section id="appearance" aria-labelledby="appearance-heading">
     <h2 id="appearance-heading">Dark appearance</h2>
     <div class="appearance-grid">
@@ -67,7 +83,6 @@
       <label>Light background <input type="color" data-dark-setting="lightSchemeBackgroundColor" value="#dcdad7"></label>
       <label>Light text <input type="color" data-dark-setting="lightSchemeTextColor" value="#181a1b"></label>
       <label>Scrollbar <input type="text" data-dark-setting="scrollbarColor" value="auto" maxlength="7"></label>
-      <label>Selection <input type="text" data-dark-setting="selectionColor" value="auto" maxlength="7"></label>
       <label>Font <select data-dark-setting="fontFamily">
         <option value="">Page default</option><option value="system-ui">System</option><option>Arial</option>
         <option>Georgia</option><option>Verdana</option><option value="monospace">Monospace</option>

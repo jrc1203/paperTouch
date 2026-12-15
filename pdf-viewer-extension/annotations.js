@@ -79,12 +79,10 @@ function erasePortion(mark, box) {
   return changed ? pieces.map(points => ({...mark, points})) : null;
 }
 
-export function createAnnotations(list, panel, dialog, status) {
+export function createAnnotations(list, panel, status, onChange) {
   let key;
   let marks = [];
   let mode = 'read';
-  let pendingNote;
-  const noteText = dialog.querySelector('textarea');
   const undo = document.querySelector('#annotation-undo');
   const redo = document.querySelector('#annotation-redo');
   const undoHistory = [];
@@ -100,7 +98,8 @@ export function createAnnotations(list, panel, dialog, status) {
   const saveButton = panel.querySelector('#annotation-export');
   const highlighter = panel.querySelector('[data-tool="highlight"]');
   let eraserMode = 'whole';
-  const brush = {highlight: {color: '#ffd442', size: 3}, pen: {color: '#e24542', size: 2}};
+  let eraserRadius = 6;
+  const brush = {highlight: {color: '#ffd442', size: 3}, pen: {color: '#000000', size: 2}};
   let needsExport = false;
   let rememberDrafts = false;
 
@@ -142,32 +141,18 @@ export function createAnnotations(list, panel, dialog, status) {
     const angle = Number(layer.dataset.rotation);
     const points = mark.points.map(point => rotatePoint(point, angle));
     const shape = document.createElementNS(SVG,
-        mark.kind === 'highlight' ? 'polygon' : mark.kind === 'pen' ? 'polyline' : 'foreignObject');
+        mark.kind === 'highlight' ? 'polygon' : 'polyline');
     shape.classList.add('annotation-' + mark.kind);
-    if (mark.kind === 'note') {
-      const [x, y] = points[0].map(value => value * 100);
-      shape.setAttribute('x', Math.min(x, 73));
-      shape.setAttribute('y', Math.min(y, 87));
-      shape.setAttribute('width', 27);
-      shape.setAttribute('height', 13);
-      const comment = document.createElement('button');
-      comment.type = 'button';
-      comment.className = 'annotation-comment';
-      comment.textContent = mark.text;
-      comment.title = 'Edit comment';
-      comment.addEventListener('click', () => { if (mode !== 'delete') showNote(mark); });
-      shape.append(comment);
-    } else {
-      shape.setAttribute('points', points.map(([x, y]) => [x * 100, y * 100].join(',')).join(' '));
-      if (mark.color) shape.style[mark.kind === 'pen' ? 'stroke' : 'fill'] = mark.color;
-      if (mark.kind === 'pen' && mark.width) shape.style.strokeWidth = mark.width;
-      if (mark.freeHighlight) shape.style.opacity = '.38';
-    }
+    shape.setAttribute('points', points.map(([x, y]) => [x * 100, y * 100].join(',')).join(' '));
+    if (mark.color) shape.style[mark.kind === 'pen' ? 'stroke' : 'fill'] = mark.color;
+    if (mark.kind === 'pen' && mark.width) shape.style.strokeWidth = mark.width;
+    if (mark.freeHighlight) shape.style.opacity = '.38';
     layer.append(shape);
     return shape;
   }
 
   function refresh() {
+    onChange?.(marks);
     undo.disabled = !undoHistory.length;
     redo.disabled = !redoHistory.length;
     for (const layer of list.querySelectorAll('.annotation-layer')) {
@@ -191,32 +176,6 @@ export function createAnnotations(list, panel, dialog, status) {
     persist();
   }
 
-  function showNote(mark) {
-    pendingNote = mark;
-    noteText.value = mark.text || '';
-    dialog.querySelector('[value="delete"]').hidden = !marks.includes(mark);
-    dialog.showModal();
-    noteText.focus();
-  }
-
-  dialog.addEventListener('submit', event => {
-    if (event.submitter?.value === 'cancel') return;
-    event.preventDefault();
-    if (event.submitter?.value === 'delete') {
-      remember();
-      marks = marks.filter(mark => mark !== pendingNote);
-    } else {
-      const text = noteText.value.trim();
-      if (!text) return;
-      remember();
-      const updated = {...pendingNote, text};
-      if (marks.includes(pendingNote)) marks = marks.map(mark => mark === pendingNote ? updated : mark);
-      else marks.push(updated);
-    }
-    dialog.close();
-    save();
-  });
-
   function point(bounds, x, y, angle) {
     return rotatePoint([
       Math.max(0, Math.min(1, (x - bounds.left) / bounds.width)),
@@ -232,27 +191,15 @@ export function createAnnotations(list, panel, dialog, status) {
     const options = {signal: controller.signal};
 
     function eraseAt(x, y) {
-      const a = point(bounds, x - 6, y - 6, angle);
-      const b = point(bounds, x + 6, y + 6, angle);
+      const a = point(bounds, x - eraserRadius, y - eraserRadius, angle);
+      const b = point(bounds, x + eraserRadius, y + eraserRadius, angle);
       const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]),
         Math.max(a[0], b[0]), Math.max(a[1], b[1])];
       const hits = new Map();
       const groups = new Set();
       for (const mark of marks) {
         if (mark.page !== page) continue;
-        let parts;
-        if (mark.kind === 'note') {
-          // Notes are atomic. Area mode leaves them intact.
-          if (eraserMode !== 'whole') continue;
-          const [nx, ny] = rotatePoint(mark.points[0], angle);
-          const left = Math.min(nx, .73);
-          const top = Math.min(ny, .87);
-          const px = (x - bounds.left) / bounds.width;
-          const py = (y - bounds.top) / bounds.height;
-          if (px >= left && px <= left + .27 && py >= top && py <= top + .13) parts = [];
-        } else {
-          parts = erasePortion(mark, box);
-        }
+        const parts = erasePortion(mark, box);
         if (!parts) continue;
         hits.set(mark, parts);
         if (mark.group) groups.add(mark.group);
@@ -300,6 +247,7 @@ export function createAnnotations(list, panel, dialog, status) {
       const textLayer = layer.parentElement.querySelector('.textLayer');
       if (!textLayer || !range.intersectsNode(textLayer)) continue;
       const rects = [];
+      const preview = [];
       const walker = document.createTreeWalker(textLayer, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const node = walker.currentNode;
@@ -308,8 +256,27 @@ export function createAnnotations(list, panel, dialog, status) {
         part.setStart(node, node === range.startContainer ? range.startOffset : 0);
         part.setEnd(node, node === range.endContainer ? range.endOffset : node.length);
         rects.push(...part.getClientRects());
+        preview.push(part.toString());
       }
-      for (const rect of rects) {
+      const text = preview.join(' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+      // PDF text spans can return overlapping boxes on the same line.
+      const lines = [];
+      for (const rect of rects.sort((a, b) => a.left - b.left)) {
+        if (!rect.width || !rect.height) continue;
+        const line = lines.find(other => {
+          const overlap = Math.min(rect.bottom, other.bottom) - Math.max(rect.top, other.top);
+          return overlap >= .7 * Math.min(rect.height, other.height) &&
+            rect.left <= other.right + 2 && rect.right >= other.left - 2;
+        });
+        if (line) {
+          line.left = Math.min(line.left, rect.left);
+          line.right = Math.max(line.right, rect.right);
+        } else {
+          lines.push({left:rect.left, right:rect.right, top:rect.top, bottom:rect.bottom,
+            height:rect.height});
+        }
+      }
+      for (const rect of lines) {
         const left = Math.max(rect.left, bounds.left);
         const right = Math.min(rect.right, bounds.right);
         const top = Math.max(rect.top, bounds.top);
@@ -320,7 +287,7 @@ export function createAnnotations(list, panel, dialog, status) {
         const points = [[left, middle - half], [right, middle - half],
           [right, middle + half], [left, middle + half]]
           .map(([x, y]) => point(bounds, x, y, angle));
-        groups.push({kind: 'highlight', page, points, color: brush.highlight.color});
+        groups.push({kind: 'highlight', page, points, text, color: brush.highlight.color});
       }
     }
     if (!groups.length) return;
@@ -434,10 +401,13 @@ export function createAnnotations(list, panel, dialog, status) {
       selectTool(button.dataset.tool === mode ? 'read' : button.dataset.tool);
     });
   }
+  erasers.querySelector('select').addEventListener('change', event => {
+    eraserRadius = Number(event.target.value);
+  });
   for (const option of erasers.querySelectorAll('[data-erase]')) {
     option.addEventListener('click', () => {
       eraserMode = option.dataset.erase;
-      for (const button of erasers.children) button.setAttribute('aria-pressed', String(button === option));
+      for (const button of erasers.querySelectorAll('[data-erase]')) button.setAttribute('aria-pressed', String(button === option));
       showPicker(null);
     });
   }
@@ -454,8 +424,8 @@ export function createAnnotations(list, panel, dialog, status) {
     save();
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !dialog.open) selectTool('read');
-    if (panel.hidden || dialog.open || event.target.closest('input, textarea, [contenteditable]') ||
+    if (event.key === 'Escape') selectTool('read');
+    if (panel.hidden || document.querySelector('dialog[open]') || event.target.closest('input, textarea, [contenteditable]') ||
         !(event.ctrlKey || event.metaKey) || event.altKey) return;
     const key = event.key.toLowerCase();
     if (key !== 'z' && key !== 'y') return;
@@ -464,6 +434,7 @@ export function createAnnotations(list, panel, dialog, status) {
   });
 
   return {
+    selectPen() { selectTool('pen'); },
     clearTool() { selectTool('read'); },
     getMarks() { return structuredClone(marks); },
     acknowledgeExport(exportedMarks) {
@@ -479,12 +450,12 @@ export function createAnnotations(list, panel, dialog, status) {
       if (!rememberDrafts) return;
       const stored = values[key];
       if (Array.isArray(stored)) {
-        marks = stored;
+        marks = stored.filter(mark => ['pen', 'highlight'].includes(mark.kind));
         setExportPending(marks.length > 0);
         savePrompt.hidden = !needsExport;
       } else if (stored?.needsExport && Array.isArray(stored.marks)) {
-        marks = stored.marks;
-        setExportPending(stored.needsExport === true);
+        marks = stored.marks.filter(mark => ['pen', 'highlight'].includes(mark.kind));
+        setExportPending(marks.length > 0);
         savePrompt.hidden = !needsExport;
       }
       refresh();
@@ -504,17 +475,12 @@ export function createAnnotations(list, panel, dialog, status) {
           eraseGesture(layer, event, pageNumber, angle);
           return;
         }
-        if (!['pen', 'note', 'highlight'].includes(mode) || event.button !== 0 || event.target !== layer) return;
+        if (!['pen', 'highlight'].includes(mode) || event.button !== 0 || event.target !== layer) return;
         event.preventDefault();
         if (mode === 'highlight') window.getSelection()?.removeAllRanges();
         const bounds = layer.getBoundingClientRect();
         const location = e => point(bounds, e.clientX, e.clientY, angle);
-        const mark = {kind: mode === 'note' ? 'note' : 'pen', page: pageNumber, points: [location(event)]};
-        if (mode === 'note') {
-          selectTool('read');
-          showNote(mark);
-          return;
-        }
+        const mark = {kind: 'pen', page: pageNumber, points: [location(event)]};
         mark.color = brush[mode].color;
         mark.freeHighlight = mode === 'highlight';
         mark.width = (mark.freeHighlight ? FREE_HIGHLIGHT_WIDTHS : PEN_WIDTHS)[brush[mode].size - 1];

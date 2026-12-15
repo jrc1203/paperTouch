@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
 const steps = [
-  ['#start-tour', 'Welcome to paperTouch', 'Pin it from Chrome’s Extensions menu. Click the pinned icon on a webpage to open reading controls. Open a PDF to find its controls across the top.'],
-  ['#try-paper', 'Change how a page looks', 'Try Paper on the sample. On a webpage, use the extension popup. In a PDF, use the reading-mode button to cycle through the available modes.'],
+  ['#start-tour', 'Welcome to paperTouch', 'Pin it from Chrome’s Extensions menu. Click the pinned icon on a webpage to open reading controls. On a PDF, click the same icon for PDF reading modes. Find and markup stay in the viewer toolbar.'],
+  ['#try-paper', 'Change how a page looks', 'Try Paper on the sample. Click the extension icon to choose a reading mode on a webpage or PDF.'],
   ['#try-markup', 'Mark up what you read', 'Try a highlight here. In a PDF, open the sketch tool and choose the pen, highlighter, or note. On a webpage, select Show markup toolbar. Use Save in the tray to export your work.'],
   ['#appearance', 'Make Dark mode yours', 'Adjust colors and fonts here. On a site with its own theme, choose Normal if you prefer the original appearance.'],
   ['#schedule', 'Choose an update reminder', 'Pick weekly, monthly, quarterly, or never. A reminder stays on your device.'],

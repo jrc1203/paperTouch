@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: MIT
+// Author: JoyRC
+import {compareVersions} from './update-source.js';
+
+// Add the next version and its user-facing changes here before tagging.
+const releases = [
+  ['0.1.51', ['After an update, What’s New shows the changes since your previous version. Reopen it from Settings anytime.']],
+  ['0.1.50', [
+    'Choose Black, Red, or Chrome default for selected text on webpages and PDFs.',
+    'Opt in to weekly GitHub checks in Settings. An update badge and notification appear when a newer version is found.',
+  ]],
+  ['0.1.49', ['Choose PDF reading modes and adjust Paper settings from the extension popup. The popup adapts to PDFs and webpages.']],
+  ['0.1.48', [
+    'Apply a reading mode across websites with the On/Off switch. Click a site’s name to exclude it.',
+    'Webpage markup opens again. The PDF eraser has three sizes, and text highlights merge overlapping boxes.',
+  ]],
+  ['0.1.47', [
+    'Zoomed single-page view scrolls within the page before turning. Continuous scrolling is in the presentation toolbar.',
+    'My Marks groups annotations by page. The pen opens in black, the text highlighter shows a text cursor, and the PDF comment tool was removed.',
+  ]],
+  ['0.1.46', ['Choose Clean, Warm, or Aged Paper presets. Find annotations in My Marks and save pages in My Bookmarks.']],
+  ['0.1.45', ['Take a six-step guided tour. The illustrated README covers installation and updates.']],
+];
+
+const version = chrome.runtime.getManifest().version;
+const previous = new URLSearchParams(location.search).get('from');
+const container = document.querySelector('#release-notes');
+document.querySelector('#release-version').textContent = `Version ${version}`;
+const since = /^\d+\.\d+\.\d+$/.test(previous ?? '') ? previous : null;
+for (const [number, changes] of releases) {
+  if (compareVersions(number, version) > 0 || (since && compareVersions(number, since) <= 0)) continue;
+  const section = document.createElement('section');
+  const heading = document.createElement('h2');
+  heading.textContent = `Version ${number}`;
+  const list = document.createElement('ul');
+  for (const change of changes) {
+    const item = document.createElement('li');
+    item.textContent = change;
+    list.append(item);
+  }
+  section.append(heading, list);
+  container.append(section);
+}
+if (!container.childElementCount) container.textContent = 'No release notes are available for this version yet.';

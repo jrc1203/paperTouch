@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
 const MODES = [
-  {id: 'normal', label: 'Normal', letter: 'N'},
-  {id: 'paper', label: 'Paper', letter: 'P'},
-  {id: 'inverted', label: 'Inverted', letter: 'I'},
-  {id: 'smart-dark', label: 'Smart Dark', letter: 'SD'},
+  {id: 'normal', label: 'Normal'},
+  {id: 'paper', label: 'Paper'},
+  {id: 'inverted', label: 'Inverted'},
+  {id: 'smart-dark', label: 'Smart Dark'},
 ];
-const STORAGE_KEY = 'readingMode';
+export const STORAGE_KEY = 'readingMode';
 
-export function initReadingModes(button, onChange) {
+export function initReadingModes(onChange) {
   let index = 0;
   let changed = false;
   const storage = chrome.storage;
@@ -18,20 +18,18 @@ export function initReadingModes(button, onChange) {
     index = Math.max(0, MODES.findIndex(mode => mode.id === id));
     const mode = MODES[index];
     document.documentElement.dataset.readingMode = mode.id;
-    button.textContent = mode.letter;
-    button.title = 'Reading mode: ' + mode.label + '. Click to cycle (Alt+P).';
-    button.setAttribute('aria-label', button.title);
     onChange?.(mode.id);
   }
 
-  function cycle() {
+  function select(id) {
     changed = true;
-    apply(MODES[(index + 1) % MODES.length].id);
+    apply(id);
     storage?.local.set({[STORAGE_KEY]: MODES[index].id})
         .catch(error => console.warn('Could not save reading mode', error));
   }
 
-  button.addEventListener('click', cycle);
+  function cycle() { select(MODES[(index + 1) % MODES.length].id); }
+
   document.addEventListener('keydown', event => {
     if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         event.key.toLowerCase() !== 'p') return;

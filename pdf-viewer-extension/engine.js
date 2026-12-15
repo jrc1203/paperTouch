@@ -45,7 +45,7 @@ export class PdfJsEngine {
   async saveAnnotations(marks) {
     const storage = this.document.annotationStorage;
     const keys = [];
-    const {HIGHLIGHT, INK, FREETEXT} = pdfjs.AnnotationEditorType;
+    const {HIGHLIGHT, INK} = pdfjs.AnnotationEditorType;
     try {
       for (const [index, mark] of marks.entries()) {
         const page = await this.document.getPage(mark.page);
@@ -68,15 +68,6 @@ export class PdfJsEngine {
             opacity: mark.freeHighlight ? .38 : 1,
             rect: [rect[0] - thickness, rect[1] - thickness, rect[2] + thickness, rect[3] + thickness],
             paths: {points: [points.flat()], lines: [lines]}});
-        } else if (mark.kind === 'note') {
-          const [x, y] = points[0];
-          const [pageLeft, pageBottom, pageRight, pageTop] = page.view;
-          const boxWidth = Math.min(200, pageRight - pageLeft);
-          const boxHeight = Math.min(45, pageTop - pageBottom);
-          const left = Math.max(pageLeft, Math.min(x, pageRight - boxWidth));
-          const bottom = Math.max(pageBottom, Math.min(y - boxHeight, pageTop - boxHeight));
-          Object.assign(data, {annotationType: FREETEXT, color: [40, 36, 25], fontSize: 10,
-            rect: [left, bottom, left + boxWidth, bottom + boxHeight], value: mark.text});
         } else {
           continue;
         }

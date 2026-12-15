@@ -6,7 +6,7 @@ import {makeDarkCanvas} from './smart-dark.js';
 import {createAnnotations} from './annotations.js';
 document.querySelector('.workspace').append(
     document.querySelector('#annotation-panel-template').content.cloneNode(true));
-import {initPaperSettings, progressKey} from './reading-preferences.js';
+import {watchPaperAppearance, progressKey} from './reading-preferences.js';
 
 const list = document.querySelector('#pages');
 const status = document.querySelector('#status');
@@ -54,14 +54,14 @@ let pageTurn;
 const smartCache = new Map();
 const SMART_CACHE_PIXELS = 8_000_000;
 const annotations = createAnnotations(list, document.querySelector('#annotation-tools'),
-    document.querySelector('#annotation-note-dialog'), status);
+    status, renderMarks);
 
-if (chrome.storage) initPaperSettings(document.querySelector('#paper-settings'));
-initReadingModes(document.querySelector('#reading-mode'), mode => {
+initReadingModes(mode => {
   if (mode === 'smart-dark') {
     for (const [page, active] of activeRenders) prepareSmartDark(page, active);
   }
 });
+if (chrome.storage) watchPaperAppearance();
 
 function scheduleProgressSave() {
   if (!fileProgressKey) return;
@@ -374,12 +374,100 @@ const thumbnailObserver = new IntersectionObserver(entries => {
   }
 }, {root: sidebar, rootMargin: '250px 0px'});
 
-function setSidebarTab(outline) {
-  thumbnailPanel.hidden = outline;
-  outlinePanel.hidden = !outline;
-  document.querySelector('#show-thumbnails').setAttribute('aria-pressed', String(!outline));
-  document.querySelector('#show-outline').setAttribute('aria-pressed', String(outline));
+function setSidebarTab(tab) {
+  for (const [name, panel] of [['thumbnails', thumbnailPanel], ['outline', outlinePanel],
+    ['marks', document.querySelector('#marks-panel')]]) {
+    panel.hidden = tab !== name;
+    document.querySelector('#show-' + name).setAttribute('aria-pressed', String(tab === name));
+  }
 }
+
+function pageJump(page, label) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.addEventListener('click', () => goToPage(page));
+  return button;
+}
+
+function renderMarks(marks) {
+  const panel = document.querySelector('#mark-list');
+  panel.replaceChildren();
+  if (!marks.length) {
+    panel.textContent = 'Your highlights and pen marks appear here.';
+    return;
+  }
+  const groups = new Set();
+  const pages = new Map();
+  for (const mark of [...marks].sort((first, second) => first.page - second.page)) {
+    const group = mark.group && mark.group + ':' + mark.page;
+    if (group && groups.has(group)) continue;
+    if (group) groups.add(group);
+    if (!pages.has(mark.page)) pages.set(mark.page, []);
+    pages.get(mark.page).push(mark.text?.trim().slice(0, 160) ||
+      (mark.kind === 'highlight' || mark.freeHighlight ? 'Highlight' : 'Pen mark'));
+  }
+  for (const [page, marksOnPage] of pages) {
+    const entry = document.createElement('div');
+    const items = document.createElement('ul');
+    for (const label of marksOnPage) {
+      const item = document.createElement('li');
+      item.textContent = label;
+      items.append(item);
+    }
+    entry.append(pageJump(page, 'Page ' + page), items);
+    panel.append(entry);
+  }
+}
+
+const bookmarkPanel = document.querySelector('#bookmark-panel');
+const saveBookmark = document.querySelector('#save-bookmark');
+
+async function renderBookmarks() {
+  if (!fileProgressKey) return;
+  const key = 'bookmarks:' + fileProgressKey;
+  const pages = (await chrome.storage.local.get(key))[key] ?? [];
+  const panel = document.querySelector('#bookmark-list');
+  panel.replaceChildren();
+  if (!pages.length) panel.textContent = 'No bookmarked pages yet.';
+  for (const page of pages) {
+    const row = document.createElement('div');
+    const jump = pageJump(page, 'Page ' + page);
+    jump.addEventListener('click', () => bookmarkPanel.hidePopover());
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove bookmark for page ' + page);
+    remove.addEventListener('click', () => changeBookmark(page, false));
+    row.append(jump, remove);
+    panel.append(row);
+  }
+}
+
+let bookmarkWrite = Promise.resolve();
+function changeBookmark(page, save) {
+  if (!fileProgressKey) return;
+  const key = 'bookmarks:' + fileProgressKey;
+  bookmarkWrite = bookmarkWrite.then(async () => {
+    const pages = new Set((await chrome.storage.local.get(key))[key]);
+    if (save) pages.add(page);
+    else pages.delete(page);
+    await chrome.storage.local.set({[key]: [...pages].sort((a,b) => a - b)});
+    await renderBookmarks();
+    document.querySelector('#bookmark-status').textContent =
+      save ? 'Bookmarked page ' + page : 'Removed bookmark for page ' + page;
+  }).catch(reportBookmarkError);
+}
+
+function reportBookmarkError() {
+  document.querySelector('#bookmark-status').textContent = 'Could not access saved bookmarks.';
+}
+
+saveBookmark.addEventListener('click', () => changeBookmark(currentPage, true));
+bookmarkPanel.addEventListener('toggle', event => {
+  if (event.newState === 'open') renderBookmarks().catch(reportBookmarkError);
+});
+renderMarks([]);
 
 function addOutline(items, parent) {
   for (const item of items) {
@@ -445,8 +533,9 @@ sidebarToggle.addEventListener('click', () => {
     if (sidebar.dataset.open === String(open) && records.size && !presentationState) fitPage(true).catch(console.warn);
   });
 });
-document.querySelector('#show-thumbnails').addEventListener('click', () => setSidebarTab(false));
-document.querySelector('#show-outline').addEventListener('click', () => setSidebarTab(true));
+document.querySelector('#show-thumbnails').addEventListener('click', () => setSidebarTab('thumbnails'));
+document.querySelector('#show-outline').addEventListener('click', () => setSidebarTab('outline'));
+document.querySelector('#show-marks').addEventListener('click', () => setSidebarTab('marks'));
 const findButton = document.querySelector('#show-find');
 const toolbar = document.querySelector('.toolbar');
 const annotationTray = document.querySelector('#annotation-tools');
@@ -460,6 +549,10 @@ annotationButton.addEventListener('click', () => {
   document.querySelector('#annotation-history').hidden = annotationTray.hidden;
   annotationButton.setAttribute('aria-expanded', String(!annotationTray.hidden));
   if (annotationTray.hidden) annotations.clearTool();
+  else {
+    setLaser(false);
+    annotations.selectPen();
+  }
 });
 
 const propertiesDialog = document.querySelector('#document-properties');
@@ -777,13 +870,22 @@ let wheelFrame = 0;
 let pageWheelTime = -Infinity;
 document.addEventListener('wheel', event => {
   if (!event.ctrlKey && !event.metaKey) {
-    if (presentationState && list.classList.contains('page-by-page') &&
+    if (list.classList.contains('page-by-page') &&
         list.contains(event.target) && event.deltaY) {
       event.preventDefault();
       const now = performance.now();
       const gap = now - pageWheelTime;
       pageWheelTime = now;
-      if (gap > 160) turnBookPage(Math.sign(event.deltaY), false);
+      const direction = Math.sign(event.deltaY);
+      const bottom = list.scrollHeight - list.clientHeight;
+      if (direction > 0 ? list.scrollTop < bottom - 1 : list.scrollTop > 1) {
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientHeight : 1;
+        list.scrollTop += event.deltaY * unit;
+      } else if (gap > 160) {
+        const previous = currentPage;
+        turnBookPage(direction, false);
+        if (direction < 0 && previous !== currentPage) list.scrollTop = list.scrollHeight;
+      }
     }
     return;
   }
@@ -1142,6 +1244,7 @@ async function enterPresentation() {
   }
   presentationState = {zoom, fit: fitMode, spread: list.classList.contains('two-page')};
   document.body.classList.add('presentation');
+  document.querySelector('#presentation').hidden = true;
   continuousButton.hidden = false;
   continuousButton.setAttribute('aria-pressed', 'false');
   if (presentationState.spread) setSpread(false);
@@ -1258,6 +1361,7 @@ document.addEventListener('fullscreenchange', () => {
   if (presentationState) {
     const previous = presentationState;
     presentationState = null;
+    document.querySelector('#presentation').hidden = false;
     continuousButton.hidden = true;
     presentationSpread.hidden = true;
     twoPageButton.hidden = false;
@@ -1380,6 +1484,15 @@ async function openPdf() {
       return;
     }
     const streamInfo = await chrome.mimeHandler.getStreamInfo();
+    if (!streamInfo.embedded) {
+      // The address bar can still show an ordinary HTTP or file URL.
+      chrome.runtime.onMessage.addListener((message, sender, respond) => {
+        if (sender.url === chrome.runtime.getURL('web-popup.html') &&
+            message?.type === 'paperTouch-is-pdf' && message.tabId === streamInfo.tabId) {
+          respond(true);
+        }
+      });
+    }
     fallbackAvailable = true;
     fallbackButton.hidden = false;
     document.querySelector('#native-viewer-divider').hidden = false;
@@ -1433,6 +1546,7 @@ async function openPdf() {
       fitPage(saved.fit === 'width').catch(error => console.warn('Could not restore fit', error));
     }
     createThumbnails(metadata.pageCount);
+    document.querySelector('#my-bookmarks').disabled = !fileProgressKey;
     engine.getOutline().then(outline => {
       addOutline(outline, outlinePanel);
       document.querySelector('#show-outline').disabled = outline.length === 0;

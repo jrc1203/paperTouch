@@ -93,7 +93,6 @@
   const paperDefaults = {tint:60, grain:20};
   let paper = {...paperDefaults};
   let dark = globalThis.paperTouchDark?.defaults;
-  let manualMode = false;
   let capture;
   let captureTimer;
   let tray;
@@ -568,14 +567,10 @@
       dark = globalThis.paperTouchDark.sanitize(value);
       if (mode === 'dark') globalThis.paperTouchDark.apply(dark);
     }
-    if (command === 'system-mode' && !manualMode) {
-      dark = globalThis.paperTouchDark.sanitize(value.settings);
-      setMode(value.dark ? 'dark' : 'normal');
-    }
-    if (command === 'resume-system') manualMode = false;
-    if (command === 'mode' && ['normal','paper','inverted','dark'].includes(value)) {
-      setMode(value);
-      manualMode = true;
+    if (command === 'global-mode') {
+      dark = globalThis.paperTouchDark.sanitize(value.dark);
+      await globalThis.paperTouchPage('paper', value.paper ?? null);
+      setMode(value.mode);
     }
     if (command === 'paper') {
       if (value === null) paper = {...paperDefaults};
