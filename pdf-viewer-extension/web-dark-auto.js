@@ -6,6 +6,24 @@
   const hostname = location.hostname;
   const scheme = matchMedia('(prefers-color-scheme: dark)');
   let revision = 0;
+  let pdfTab = false;
+  // Tint immediately after local preferences arrive, before the worker and
+  // markup tools load. Never block interaction or hide the document.
+  let preview;
+  function previewPaper(paper) {
+    const warmth = Number.isFinite(paper?.tint) ? paper.tint / 100 : .6;
+    preview = document.createElement('div');
+    preview.setAttribute('aria-hidden', 'true');
+    preview.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;' +
+      'pointer-events:none!important;z-index:2147483647!important;mix-blend-mode:multiply!important;' +
+      `background:rgb(${255-17*warmth} ${255-34*warmth} ${255-64*warmth})!important`;
+    document.documentElement.append(preview);
+  }
+  chrome.runtime.onMessage.addListener(message => {
+    if (message?.type !== 'paperTouch-suspend-web-theme') return;
+    pdfTab = true;
+    refresh();
+  });
 
   function usesNativeDark() {
     if (document.querySelector('meta[name="darkreader"]') && !globalThis.paperTouchDark?.isActive()) return true;
@@ -28,7 +46,17 @@
     const {webDarkGlobal, webNormalSites, webThemeEnabled, webThemeMode, webPaper} =
       await chrome.storage.local.get(['webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode','webPaper']);
     if (requested !== revision) return;
-    let mode = webThemeEnabled && webNormalSites?.[hostname] !== true ? webThemeMode : 'normal';
+    preview?.remove();
+    if (webThemeEnabled && !pdfTab && webNormalSites?.[hostname] !== true) {
+      if (webThemeMode === 'paper' && !globalThis.paperTouchPage) previewPaper(webPaper);
+      if (document.readyState === 'loading') {
+        await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
+      }
+      if (requested !== revision) return;
+      if (await chrome.runtime.sendMessage({type:'paperTouch-web-context'}) === true) pdfTab = true;
+    }
+    if (requested !== revision) return;
+    let mode = !pdfTab && webThemeEnabled && webNormalSites?.[hostname] !== true ? webThemeMode : 'normal';
     if (!['paper','inverted','dark'].includes(mode)) mode = 'normal';
     if (mode === 'dark' && !globalThis.paperTouchDark?.isActive() && usesNativeDark()) {
       mode = 'normal';
@@ -42,9 +70,12 @@
     }
   }
 
-  globalThis.paperTouchSyncSystem = sync;
+  globalThis.paperTouchSyncSystem = refresh;
   function refresh() {
-    sync().catch(error => console.warn('ρaperτouch could not apply the site theme.',error));
+    const pending = sync();
+    const current = revision;
+    return pending.catch(error => console.warn('ρaperτouch could not apply the site theme.',error))
+      .finally(() => { if (current === revision) preview?.remove(); });
   }
   scheme.addEventListener('change', refresh);
   chrome.storage.onChanged.addListener((changes, area) => {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
+import {waitForDownload} from './download-status.js';
 import {PdfJsEngine} from './engine.js';
 import {initReadingModes, paperGrain, paperWear} from './reading-modes.js';
 import {makeDarkCanvas} from './smart-dark.js';
@@ -47,6 +48,7 @@ let fitRequest = 0;
 let pointerAnchor;
 let fileProgressKey;
 let progressTimer;
+let pendingProgress;
 let lastSavedProgress;
 let printRunning = false;
 const BASE_SCALE = 300 / 72;
@@ -64,18 +66,24 @@ initReadingModes(mode => {
 if (chrome.storage) watchPaperAppearance();
 
 function scheduleProgressSave() {
-  if (!fileProgressKey) return;
+  if (!fileProgressKey || document.visibilityState === 'hidden') return;
+  const current = list.querySelector(`.page[data-page-number="${currentPage}"]`);
+  const offset = current ? (list.getBoundingClientRect().top - current.getBoundingClientRect().top)
+    / Math.max(1, current.offsetHeight) : 0;
+  const progress = {page: currentPage, offset: presentationState ? 0 : Math.max(0, offset), zoom: presentationState?.zoom ?? zoom, manualZoom,
+    fit: presentationState ? presentationState.fit : fitMode, zoomDpi: 300,
+    book: bookButton.getAttribute('aria-pressed') === 'true',
+    spread: presentationState?.spread ?? list.classList.contains('two-page')};
+  pendingProgress = progress;
   clearTimeout(progressTimer);
   progressTimer = setTimeout(saveProgress, 300);
 }
 
 function saveProgress() {
   clearTimeout(progressTimer);
-  if (!fileProgressKey) return;
-  const progress = {page: currentPage, zoom: presentationState?.zoom ?? zoom, manualZoom,
-    fit: presentationState ? presentationState.fit : fitMode, zoomDpi: 300,
-    book: bookButton.getAttribute('aria-pressed') === 'true',
-    spread: presentationState?.spread ?? list.classList.contains('two-page')};
+  if (!fileProgressKey || !pendingProgress) return;
+  const progress = pendingProgress;
+  pendingProgress = undefined;
   const serialized = JSON.stringify(progress);
   if (lastSavedProgress === serialized) return;
   lastSavedProgress = serialized;
@@ -313,7 +321,7 @@ async function navigateMatch(index) {
 async function runSearch(signal) {
   const query = findQuery.value.trim();
   if (!query || !records.size) return;
-  findCount.textContent = 'Searching…';
+  findCount.textContent = 'Searchingâ€¦';
   const results = await engine.search(query, {signal});
   if (signal.aborted) return;
   searchMatches = results;
@@ -487,7 +495,7 @@ function addOutline(items, parent) {
       const toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'outline-toggle';
-      toggle.textContent = '›';
+      toggle.textContent = 'â€º';
       toggle.setAttribute('aria-label', 'Subsections of ' + button.textContent);
       toggle.setAttribute('aria-expanded', 'false');
       toggle.addEventListener('click', () => {
@@ -566,7 +574,7 @@ document.querySelector('#show-document-properties').addEventListener('click', as
   ]);
   const size = originalBytes.byteLength;
   const formattedSize = size >= 1e6 ? `${(size / 1e6).toFixed(1)} MB` : `${(size / 1e3).toFixed(1)} KB`;
-  const dimensions = pageSize ? `${(pageSize.width / 72).toFixed(2)} × ${(pageSize.height / 72).toFixed(2)} in` +
+  const dimensions = pageSize ? `${(pageSize.width / 72).toFixed(2)} Ã— ${(pageSize.height / 72).toFixed(2)} in` +
       (pageSize.width >= pageSize.height ? ' (landscape)' : ' (portrait)') : null;
   const groups = [
     [['File name', fileName], ['File size', formattedSize]],
@@ -598,7 +606,7 @@ document.querySelector('#show-document-properties').addEventListener('click', as
       const term = document.createElement('dt');
       const description = document.createElement('dd');
       term.textContent = label;
-      description.textContent = value || '—';
+      description.textContent = value || 'â€”';
       group.append(term, description);
     }
     details.append(group);
@@ -1094,26 +1102,6 @@ saveAnnotated.addEventListener('click', async () => {
   }
 });
 
-function waitForDownload(id) {
-  return new Promise((resolve, reject) => {
-    function finish(state) {
-      if (state !== 'complete' && state !== 'interrupted') return;
-      chrome.downloads.onChanged.removeListener(onChanged);
-      resolve(state === 'complete');
-    }
-    function onChanged(change) {
-      if (change.id === id) finish(change.state?.current);
-    }
-    chrome.downloads.onChanged.addListener(onChanged);
-    // The download can finish before download() returns its ID.
-    chrome.downloads.search({id}).then(([item]) => finish(item?.state ?? 'interrupted'))
-        .catch(error => {
-          chrome.downloads.onChanged.removeListener(onChanged);
-          reject(error);
-        });
-  });
-}
-
 async function downloadDocument(data = originalBytes, name = fileName, saveAs = false) {
   if (!data) return false;
   const objectUrl = URL.createObjectURL(new Blob([data], {type: 'application/pdf'}));
@@ -1191,7 +1179,7 @@ async function printDocument(first, last) {
   }
 
   try {
-    status.textContent = 'Preparing print…';
+    status.textContent = 'Preparing printâ€¦';
     const marks = annotations.getMarks().filter(mark => mark.page >= first && mark.page <= last);
     let printEngine = engine;
     if (marks.length) {
@@ -1217,7 +1205,7 @@ async function printDocument(first, last) {
       const image = new Image();
       image.src = url;
       output.append(image);
-      status.textContent = `Preparing print… ${index + 1}/${pageCount}`;
+      status.textContent = `Preparing printâ€¦ ${index + 1}/${pageCount}`;
     }
     // Decode the first sheet before opening print; Chrome loads the remaining images.
     await output.firstElementChild?.decode();
@@ -1239,9 +1227,11 @@ async function enterPresentation() {
   try {
     await document.body.requestFullscreen();
   } catch (error) {
+    status.textContent = 'Fullscreen could not start. Click the PDF tab and try Present again.';
     console.warn('Presentation mode could not start', error);
     return;
   }
+  status.textContent = '';
   presentationState = {zoom, fit: fitMode, spread: list.classList.contains('two-page')};
   document.body.classList.add('presentation');
   document.querySelector('#presentation').hidden = true;
@@ -1443,6 +1433,7 @@ list.addEventListener('scroll', () => {
   const top = list.scrollTop;
   if (!list.classList.contains('page-by-page')) updatePresentationToolbar(top - lastPresentationScroll);
   lastPresentationScroll = top;
+  scheduleProgressSave();
   requestAnimationFrame(updatePageNumber);
 });
 
@@ -1485,9 +1476,10 @@ async function openPdf() {
     }
     const streamInfo = await chrome.mimeHandler.getStreamInfo();
     if (!streamInfo.embedded) {
+      chrome.runtime.sendMessage({type:'paperTouch-top-level-pdf', tabId:streamInfo.tabId}).catch(() => {});
       // The address bar can still show an ordinary HTTP or file URL.
       chrome.runtime.onMessage.addListener((message, sender, respond) => {
-        if (sender.url === chrome.runtime.getURL('web-popup.html') &&
+        if ([chrome.runtime.getURL('web-popup.html'), chrome.runtime.getURL('web-capture.js')].includes(sender.url) &&
             message?.type === 'paperTouch-is-pdf' && message.tabId === streamInfo.tabId) {
           respond(true);
         }
@@ -1543,7 +1535,16 @@ async function openPdf() {
     else syncPaging();
     if (Number.isInteger(saved?.page)) goToPage(saved.page);
     if (saved?.fit === 'width' || saved?.fit === 'page') {
-      fitPage(saved.fit === 'width').catch(error => console.warn('Could not restore fit', error));
+      await fitPage(saved.fit === 'width').catch(error => console.warn('Could not restore fit', error));
+    }
+    if (saved?.offset > 0 && Number.isInteger(saved.page)) {
+      const page = list.querySelector(`.page[data-page-number="${saved.page}"]`);
+      if (page) {
+        await renderPage(page);
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        list.scrollTop += page.getBoundingClientRect().top - list.getBoundingClientRect().top
+          + page.offsetHeight * Math.min(1, saved.offset);
+      }
     }
     createThumbnails(metadata.pageCount);
     document.querySelector('#my-bookmarks').disabled = !fileProgressKey;

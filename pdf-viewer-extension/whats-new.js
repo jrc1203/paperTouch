@@ -4,6 +4,14 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.54', ['PDF selections keep the original lettering. Paper tint starts earlier when opening webpages.']],
+  ['0.1.53', ['New visual guide with real webpage and PDF controls. Reopen it from Settings → Getting started.']],
+  ['0.1.52', [
+    'Fixed webpage annotation exports and stopped webpage themes from leaking into PDF tabs.',
+    'Reopening a zoomed PDF restores your reading position within the page.',
+    'Added a visible message if presentation mode cannot enter fullscreen.',
+    'The webpage annotation toolbar labels the text tool Add a text box.',
+  ]],
   ['0.1.51', ['After an update, What’s New shows the changes since your previous version. Reopen it from Settings anytime.']],
   ['0.1.50', [
     'Choose Black, Red, or Chrome default for selected text on webpages and PDFs.',

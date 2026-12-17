@@ -156,12 +156,20 @@
         exporting = true;
         status.textContent = 'Capturing…';
         try {
-          const result = await chrome.runtime.sendMessage({type:'paperTouch-web-export',
-            format, includeLaser:include.checked});
+          const result = await new Promise((resolve, reject) => {
+            const port = chrome.runtime.connect({name:'paperTouch-web-export'});
+            port.onDisconnect.addListener(() => reject(new Error(
+                chrome.runtime.lastError?.message || 'The webpage export connection closed.')));
+            port.onMessage.addListener(reply => {
+              resolve(reply);
+              port.disconnect();
+            });
+            port.postMessage({format, includeLaser:include.checked});
+          });
           if (result?.error || !result?.ok) throw new Error(result?.error || 'Could not save the webpage.');
           if (format === 'pdf') setDirty(false);
           include.checked = false;
-          status.textContent = 'Save dialog opened.';
+          status.textContent = 'Webpage saved.';
         } catch (error) {
           status.textContent = error.message;
         } finally {

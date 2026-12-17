@@ -3,6 +3,7 @@
 import {drawMarks, imagePdf} from './web-export.js';
 import {loadWebTools} from './web-loader.js';
 import './update-reminders.js';
+import {waitForDownload} from './download-status.js';
 
 let exporting = false;
 let lastCapture = -Infinity;
@@ -15,24 +16,53 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message?.type === 'paperTouch-top-level-pdf' && sender.url === chrome.runtime.getURL('viewer.html')
+      && Number.isInteger(message.tabId)) {
+    chrome.tabs.sendMessage(message.tabId, {type:'paperTouch-suspend-web-theme'}, {frameId:0}).catch(() => {});
+    return false;
+  }
+  if (message?.type === 'paperTouch-web-context' && sender.tab && sender.frameId === 0) {
+    chrome.runtime.sendMessage({type:'paperTouch-is-pdf', tabId:sender.tab.id})
+      .then(result => reply(result === true), () => reply(false));
+    return true;
+  }
   if (message?.type === 'paperTouch-load-web-tools' && sender.id === chrome.runtime.id &&
       sender.frameId === 0 && sender.tab && sender.documentId && /^https?:\/\//.test(sender.url ?? '')) {
     loadWebTools({tabId:sender.tab.id, documentIds:[sender.documentId]})
       .then(() => reply({ok:true}), error => reply({error:error.message}));
     return true;
   }
-  if (message?.type !== 'paperTouch-web-export' || sender.id !== chrome.runtime.id ||
-      sender.frameId !== 0 || !sender.tab || !/^https?:\/\//.test(sender.url ?? '') ||
-      !['pdf', 'png'].includes(message.format)) return false;
-  if (exporting) {
-    reply({error:'An export is already running.'});
-    return false;
-  }
-  exporting = true;
-  exportTab({...sender.tab, url:sender.tab.url || sender.url}, message.format, message.includeLaser === true)
-      .then(() => reply({ok:true}), error => reply({error:error.message}))
-      .finally(() => { exporting = false; });
-  return true;
+  return false;
+});
+
+chrome.runtime.onConnect.addListener(port => {
+  if (port.name !== 'paperTouch-web-export') return;
+  const sender = port.sender;
+  port.onMessage.addListener(async message => {
+    const respond = result => {
+      try { port.postMessage(result); } catch { /* The page closed. */ }
+    };
+    if (sender?.id !== chrome.runtime.id || sender.frameId !== 0 || !sender.tab ||
+        !/^https?:\/\//.test(sender.url || sender.tab.url || '') ||
+        !['pdf', 'png'].includes(message?.format)) {
+      respond({error:'Open the markup toolbar on a regular webpage before saving.'});
+      return;
+    }
+    if (exporting) {
+      respond({error:'An export is already running.'});
+      return;
+    }
+    exporting = true;
+    try {
+      await exportTab({...sender.tab, url:sender.tab.url || sender.url}, message.format,
+          message.includeLaser === true);
+      respond({ok:true});
+    } catch (error) {
+      respond({error:error?.message || String(error)});
+    } finally {
+      exporting = false;
+    }
+  });
 });
 
 async function exportTab(tab, format, includeLaser) {
@@ -141,7 +171,8 @@ async function exportTab(tab, format, includeLaser) {
     }
     const filename = (tab.title || 'webpage').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
         .trim().slice(0, 100) + ` - annotated.${format}`;
-    await chrome.downloads.download({url:await dataUrl(blob), filename, saveAs:true});
+    const id = await chrome.downloads.download({url:await dataUrl(blob), filename, saveAs:true});
+    if (!await waitForDownload(id)) throw new Error('The webpage download did not complete.');
   }
   await verifyActiveTab();
   await save(format, includeLaser);

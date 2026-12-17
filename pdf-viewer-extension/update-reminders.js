@@ -92,7 +92,7 @@ function announceVersion(previousVersion, firstInstall = false) {
     const hasPreviousUse = readingMode || webThemeMode || updateLastCheck || selectionPreset;
     if (firstInstall && !announcedVersion && !hasPreviousUse) {
       await chrome.storage.local.set({announcedVersion:version});
-      await chrome.tabs.create({url:chrome.runtime.getURL('settings.html?tour=1')});
+      await chrome.tabs.create({url:chrome.runtime.getURL('guide.html')});
       return;
     }
     if (announcedVersion === version || (!announcedVersion && !previousVersion && !hasPreviousUse)) return;

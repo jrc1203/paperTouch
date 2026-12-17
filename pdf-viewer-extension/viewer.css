@@ -338,6 +338,20 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 .textLayer[data-main-rotation="180"] { transform: translate(100%, 100%) rotate(180deg); }
 .textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
 .textLayer ::selection { background: color-mix(in srgb, Highlight 45%, transparent); }
+/* PDF.js displays actual page text on canvas beneath a transparent selection layer. */
+:root[data-papertouch-selection] .textLayer ::selection {
+  background: color-mix(in srgb, Highlight 45%, transparent) !important;
+  color: transparent !important;
+}
+/* Tint the original canvas glyphs instead of painting PDF.js fallback fonts. */
+:root[data-papertouch-selection="red"] .page .textLayer ::selection {
+  background: #ed7885 !important;
+}
+:root[data-papertouch-selection="red"] .textLayer { mix-blend-mode: multiply; }
+:root[data-papertouch-selection="black"] .page .textLayer ::selection {
+  background: white !important;
+}
+:root[data-papertouch-selection="black"] .textLayer { mix-blend-mode: difference; }
 .linkLayer { z-index: 3; pointer-events: none; }
 .pdf-link { position: absolute; display: block; pointer-events: auto; cursor: pointer; }
 .pdf-link:hover { background: rgb(80 140 255 / 12%); outline: 1px solid rgb(80 140 255 / 40%); }

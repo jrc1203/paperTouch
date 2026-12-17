@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ρaperτouch",
-  "version": "0.1.51",
+  "version": "0.1.54",
   "author": "Joydeep Roy Chowdhury",
   "description": "Read and annotate PDFs, with reading modes and a laser pointer for webpages.",
   "minimum_chrome_version": "151",
@@ -17,7 +17,7 @@
     "matches": ["http://*/*", "https://*/*"],
     "js": ["web-dark-auto.js", "selection.js"],
     "css": ["selection.css"],
-    "run_at": "document_idle"
+    "run_at": "document_start"
   }],
   "action": {"default_popup": "web-popup.html", "default_icon": "icons/rho-tau-32.png", "default_title": "ρaperτouch reading controls"},
   "options_ui": {"page": "settings.html", "open_in_tab": true},

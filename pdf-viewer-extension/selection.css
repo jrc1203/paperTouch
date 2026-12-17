@@ -11,8 +11,3 @@
   background: Highlight !important;
   color: HighlightText !important;
 }
-/* PDF.js displays actual page text on canvas beneath a transparent selection layer. */
-:root[data-papertouch-selection="chrome"] .textLayer ::selection {
-  background: color-mix(in srgb, Highlight 45%, transparent) !important;
-  color: transparent !important;
-}
