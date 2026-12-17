@@ -8,6 +8,10 @@ Read PDFs and websites on a paper-like background. Highlight a sentence, draw in
 
 **[Download ZIP](https://github.com/jrc1203/paperTouch/archive/refs/heads/main.zip)** · [Install](#install) · [Update](#update) · [Explore the tools](#features)
 
+**[Watch or download the 42-second installation video](https://github.com/jrc1203/paperTouch/raw/refs/heads/main/images/install.mp4)** · Chrome on Windows · Silent with captions
+
+[![Animated walkthrough of downloading, extracting, loading and pinning paperTouch, then highlighting a webpage](images/install-guide.gif)](https://github.com/jrc1203/paperTouch/raw/refs/heads/main/images/install.mp4)
+
 </div>
 
 <a id="install"></a>
