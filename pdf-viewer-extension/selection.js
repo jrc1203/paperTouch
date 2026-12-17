@@ -3,7 +3,7 @@
 (() => {
   function apply(value) {
     document.documentElement.setAttribute('data-papertouch-selection',
-      value === 'red' || value === 'chrome' ? value : 'black');
+      value === 'black' || value === 'chrome' ? value : 'red');
   }
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.selectionPreset) apply(changes.selectionPreset.newValue);

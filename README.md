@@ -87,7 +87,7 @@ also run `git pull --ff-only` from their checkout.
 <a id="features"></a>
 ## What you can do
 
-In **Settings → Text selection**, choose **Black**, **Red**, or **Chrome default** for selected text on webpages and PDFs.
+Text selection starts in **Red** on webpages and PDFs. Switch to **Black** or **Chrome default** in **Settings → Text selection**.
 
 ![A warm, textured PDF page with a yellow highlight and annotation tools](images/pdf-annotations.png)
 

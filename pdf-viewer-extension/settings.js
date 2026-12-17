@@ -15,7 +15,7 @@ let update;
 let busy = false;
 
 const selection = get('selection-preset');
-const {selectionPreset = 'black'} = await chrome.storage.local.get('selectionPreset');
+const {selectionPreset = 'red'} = await chrome.storage.local.get('selectionPreset');
 selection.value = selectionPreset;
 selection.addEventListener('change', () => {
   chrome.storage.local.set({selectionPreset:selection.value}).catch(error => {
