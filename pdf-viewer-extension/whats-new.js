@@ -4,6 +4,11 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.58', [
+    'Web text boxes respond to Save and Cancel. New edits stay marked as unsaved during export.',
+    'Web exports stop if the page is replaced. PDF downloads use a cleaned filename.',
+    'Updates check that the PDF viewer is included before writing files.',
+  ]],
   ['0.1.57', ['Webpage and PDF popups now use 15px text and a wider layout for easier reading.']],
   ['0.1.56', [
     'Webpage controls recover when sites remove the markup layer. Restored pages refresh their reading mode.',

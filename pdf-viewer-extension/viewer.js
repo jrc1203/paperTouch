@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
+import {pdfFilename, suggestedFilename} from './pdf-filename.js';
 import {waitForDownload} from './download-status.js';
 import {PdfJsEngine} from './engine.js';
 import {initReadingModes, paperGrain, paperWear} from './reading-modes.js';
@@ -1077,7 +1078,7 @@ function showPrintRange() {
   printLast.setCustomValidity('');
   printRange.showModal();
 }
-document.querySelector('#download').addEventListener('click', () => downloadDocument(originalBytes, downloadName, true));
+document.querySelector('#download').addEventListener('click', () => downloadDocument(originalBytes, downloadName));
 const saveAnnotated = document.querySelector('#save-annotated-pdf');
 const annotationSave = document.querySelector('#annotation-save');
 document.querySelector('#dismiss-annotation-save').addEventListener('click', () => {
@@ -1093,7 +1094,7 @@ saveAnnotated.addEventListener('click', async () => {
   try {
     const bytes = marks.length ? await engine.saveAnnotations(marks) : originalBytes;
     const name = downloadName.replace(/\.pdf$/i, '') + ' (annotated).pdf';
-    if (await downloadDocument(bytes, name, true)) annotations.acknowledgeExport(marks);
+    if (await downloadDocument(bytes, name)) annotations.acknowledgeExport(marks);
   } catch (error) {
     status.textContent = 'Could not save annotations to PDF';
     console.error(error);
@@ -1102,55 +1103,23 @@ saveAnnotated.addEventListener('click', async () => {
   }
 });
 
-async function downloadDocument(data = originalBytes, name = fileName, saveAs = false) {
+async function downloadDocument(data, filename) {
   if (!data) return false;
-  const objectUrl = URL.createObjectURL(new Blob([data], {type: 'application/pdf'}));
-  const safeName = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '') || 'document.pdf';
-  // Reassert the source filename during Chrome's filename determination for blob downloads.
-  function nameBlob(item, suggest) {
-    if (item.url === objectUrl || item.finalUrl === objectUrl) {
-      suggest({filename: safeName, conflictAction: 'uniquify'});
-    }
-  }
-  const filenameEvent = chrome.downloads.onDeterminingFilename;
-  filenameEvent?.addListener(nameBlob);
+  const file = new File([data], filename, {type: 'application/pdf'});
+  const url = URL.createObjectURL(file);
   try {
-    const options = {filename: safeName, conflictAction: 'uniquify', saveAs};
-    try {
-      const id = await chrome.downloads.download({url: objectUrl, ...options});
-      status.textContent = 'Download started';
-      if (saveAs && !await waitForDownload(id)) {
-        status.textContent = 'Download did not complete';
-        return false;
-      }
-      if (saveAs) status.textContent = 'PDF saved';
-      return true;
-    } catch (error) {
-      // Some browser contexts cannot hand an object URL to the download manager.
-      if (saveAs || data.byteLength > 32 * 1024 * 1024) throw error;
-    }
-    const bytes = new Uint8Array(data);
-    const encoded = [];
-    const chunkSize = 48 * 1024; // A multiple of 3 keeps base64 chunks joinable.
-    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-      const end = Math.min(offset + chunkSize, bytes.length);
-      let binary = '';
-      for (let start = offset; start < end; start += 32 * 1024) {
-        binary += String.fromCharCode(...bytes.subarray(start, Math.min(start + 32 * 1024, end)));
-      }
-      encoded.push(btoa(binary));
-    }
-    const url = 'data:application/pdf;base64,' + encoded.join('');
-    await chrome.downloads.download({url, ...options});
+    // Let Chrome handle the explicit name without a competing global listener.
+    const id = await chrome.downloads.download({url, filename, conflictAction: 'uniquify', saveAs: true});
     status.textContent = 'Download started';
-    return true;
+    const saved = await waitForDownload(id);
+    status.textContent = saved ? 'PDF saved' : 'Download did not complete';
+    return saved;
   } catch (error) {
-    status.textContent = 'Download failed';
-    console.error('PDF download failed', error);
+    status.textContent = 'PDF was not saved';
+    console.warn('PDF download did not complete', error);
     return false;
   } finally {
-    filenameEvent?.removeListener(nameBlob);
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    URL.revokeObjectURL(url);
   }
 }
 
@@ -1556,35 +1525,6 @@ async function openPdf() {
     showFailure(`This PDF could not be opened: ${error.message}`);
     if (fallbackAvailable && !(error instanceof PdfLimitError)) await fallbackToChrome();
   }
-}
-
-function pdfFilename(url) {
-  const segment = new URL(url).pathname.split('/').pop() || 'PDF';
-  try { return decodeURIComponent(segment); }
-  catch { return segment; }
-}
-
-function suggestedFilename(url, basename, title, disposition = '') {
-  let name;
-  if (url.startsWith('file:')) {
-    name = basename;
-  } else {
-    const encoded = /filename\*\s*=\s*UTF-8'[^']*'([^;]+)/i.exec(disposition)?.[1];
-    if (encoded) {
-      try { name = decodeURIComponent(encoded.trim()); } catch {}
-    }
-    name ||= /filename\s*=\s*(?:"([^"]+)"|([^;]+))/i.exec(disposition)?.slice(1).find(Boolean)?.trim();
-    const opaque = value => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:\.pdf)?$/i.test(value) ||
-        (value.length > 75 && !/\s/.test(value));
-    if (!name || opaque(name)) {
-      name = !opaque(basename) && /\.pdf$/i.test(basename) ? basename
-        : title || (!opaque(basename) ? basename : 'document');
-    }
-  }
-  // A server-supplied filename may include a path. Only keep its last component.
-  const leaf = name.split(/[\\/]/).pop();
-  const stem = leaf.replace(/\.pdf$/i, '').trim().slice(0, 240).replace(/[\uD800-\uDBFF]$/, '');
-  return (stem || 'document') + '.pdf';
 }
 
 document.addEventListener('visibilitychange', () => {

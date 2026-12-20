@@ -151,13 +151,7 @@ export async function installUpdate(root,update,progress) {
       Number(next.minimum_chrome_version.split('.')[0]) > Number(chromeVersion)) {
     throw new Error(`This update requires Chrome ${next.minimum_chrome_version} or newer.`);
   }
-  const paths = new Set(files.map(file => file.path));
-  const required = [next.action?.default_popup,next.options_ui?.page,next.background?.service_worker,
-    ...Object.values(next.icons ?? {}), ...(next.content_scripts ?? []).flatMap(script =>
-      [...(script.js ?? []), ...(script.css ?? [])])].filter(Boolean);
-  if (required.some(path => !paths.has(path))) {
-    throw new Error('The update is missing a file referenced in its manifest.');
-  }
+  validateEntryPoints(next,files);
   // Commit the manifest last so Chrome sees the new version after the other files are ready.
   const writes = [...changes.filter(file => file !== manifestChange),manifestChange];
   const journal = {status:'writing',version:update.version,
@@ -173,5 +167,17 @@ export async function installUpdate(root,update,progress) {
     try { await rollback(root,journal); }
     catch { throw new Error('The update was interrupted. Open Settings to restore the previous files.'); }
     throw new Error(`The previous files were restored. ${error.message}`);
+  }
+}
+
+export function validateEntryPoints(next,files) {
+  const paths = new Set(files.map(file => file.path));
+  const viewer = next.mime_types_handler?.['application/pdf']?.handler_url;
+  if (!viewer) throw new Error('The update is missing the PDF viewer registration.');
+  const required = [viewer,next.action?.default_popup,next.options_ui?.page,next.background?.service_worker,
+    ...Object.values(next.icons ?? {}), ...(next.content_scripts ?? []).flatMap(script =>
+      [...(script.js ?? []), ...(script.css ?? [])])].filter(Boolean);
+  if (required.some(path => !paths.has(path))) {
+    throw new Error('The update is missing a file referenced in its manifest.');
   }
 }

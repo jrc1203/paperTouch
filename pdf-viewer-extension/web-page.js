@@ -54,7 +54,7 @@
       overflow-wrap:anywhere; text-align:left; color:#122237; background:#e8f2ffdf;
       border:1px solid #ffffffd9; backdrop-filter:blur(4px); box-shadow:0 2px 6px #22364a44;
       pointer-events:auto; font:13px system-ui,sans-serif; }
-    dialog { color:#eef2f6; background:#27292d; border:1px solid #4a505a; border-radius:12px;
+    dialog { pointer-events:auto; color:#eef2f6; background:#27292d; border:1px solid #4a505a; border-radius:12px;
       font:13px system-ui,sans-serif; }
     dialog label, dialog textarea { display:block; margin-bottom:8px; }
     dialog textarea { max-width:70vw; width:260px; }
@@ -163,6 +163,8 @@
       button.textContent = label;
       button.addEventListener('click', async () => {
         if (exporting) return;
+        // Save As can stay open while the user adds more marks.
+        const submitted = strokes;
         exporting = true;
         status.textContent = 'Capturing…';
         try {
@@ -177,9 +179,9 @@
             port.postMessage({format, includeLaser:include.checked});
           });
           if (result?.error || !result?.ok) throw new Error(result?.error || 'Could not save the webpage.');
-          if (format === 'pdf') setDirty(false);
+          if (format === 'pdf' && strokes === submitted) setDirty(false);
           include.checked = false;
-          status.textContent = 'Webpage saved.';
+          status.textContent = strokes === submitted ? 'Webpage saved.' : 'Saved. Newer edits are still unsaved.';
         } catch (error) {
           status.textContent = error.message;
         } finally {

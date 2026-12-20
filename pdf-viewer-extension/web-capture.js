@@ -42,7 +42,7 @@ chrome.runtime.onConnect.addListener(port => {
     const respond = result => {
       try { port.postMessage(result); } catch { /* The page closed. */ }
     };
-    if (sender?.id !== chrome.runtime.id || sender.frameId !== 0 || !sender.tab ||
+    if (sender?.id !== chrome.runtime.id || sender.frameId !== 0 || !sender.tab || !sender.documentId ||
         !/^https?:\/\//.test(sender.url || sender.tab.url || '') ||
         !['pdf', 'png'].includes(message?.format)) {
       respond({error:'Open the markup toolbar on a regular webpage before saving.'});
@@ -54,7 +54,7 @@ chrome.runtime.onConnect.addListener(port => {
     }
     exporting = true;
     try {
-      await exportTab({...sender.tab, url:sender.tab.url || sender.url}, message.format,
+      await exportTab({...sender.tab, url:sender.tab.url || sender.url}, sender.documentId, message.format,
           message.includeLaser === true);
       respond({ok:true});
     } catch (error) {
@@ -65,10 +65,12 @@ chrome.runtime.onConnect.addListener(port => {
   });
 });
 
-async function exportTab(tab, format, includeLaser) {
+async function exportTab(tab, documentId, format, includeLaser) {
+  // A reload can keep both the URL and tab ID while replacing the document.
+  const target = {tabId: tab.id, documentIds: [documentId]};
   async function pageCommand(command, value = null) {
     const [{result}] = await chrome.scripting.executeScript({
-      target: {tabId: tab.id},
+      target,
       func: (name, argument) => globalThis.paperTouchPage?.(name, argument),
       args: [command, value],
     });
@@ -89,6 +91,7 @@ async function exportTab(tab, format, includeLaser) {
     lastCapture = performance.now();
     const data = await chrome.tabs.captureVisibleTab(tab.windowId, {format:'png'});
     await verifyActiveTab();
+    await pageCommand('status');
     return createImageBitmap(await (await fetch(data)).blob());
   }
 
