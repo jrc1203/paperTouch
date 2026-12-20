@@ -49,7 +49,8 @@
     preview?.remove();
     if (webThemeEnabled && !pdfTab && webNormalSites?.[hostname] !== true) {
       if (webThemeMode === 'paper' && !globalThis.paperTouchPage) previewPaper(webPaper);
-      if (document.readyState === 'loading') {
+      // The popup can already control a page while a slow resource is pending.
+      if (document.readyState === 'loading' && !globalThis.paperTouchPage) {
         await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
       }
       if (requested !== revision) return;
@@ -78,6 +79,9 @@
       .finally(() => { if (current === revision) preview?.remove(); });
   }
   scheme.addEventListener('change', refresh);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) refresh();
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (['webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode','webPaper']

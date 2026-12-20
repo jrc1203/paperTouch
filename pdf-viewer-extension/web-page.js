@@ -4,7 +4,7 @@
   if (globalThis.paperTouchPage || document.contentType === 'application/pdf' ||
       document.body?.matches(':has(> embed[type="application/pdf"]:only-child)')) return;
   const svgNS = 'http://www.w3.org/2000/svg';
-  const root = document.documentElement;
+  let root = document.documentElement;
   const tint = document.createElement('div');
   const host = document.createElement('div');
   for (const overlay of [tint, host]) {
@@ -75,6 +75,16 @@
   notes.className = 'notes';
   shadow.append(drawing, notes, surface, dot);
   root.append(host);
+
+  // Some sites replace the document or remove unfamiliar children. Reuse the
+  // original shadow tree so the user's strokes and listeners survive.
+  function reconnectLayers() {
+    root = document.documentElement;
+    if (host.parentNode !== root) root.append(host);
+    if ((mode === 'paper' || mode === 'inverted') && tint.nextSibling !== host) {
+      root.insertBefore(tint, host);
+    }
+  }
 
   const palette = {
     highlight:['#ffa1c6','#fff1a8','#a2e3be','#a9c4ff','#ffc395','#dcc3ff','#ff857f','#ffd442','#cdf480','#76df98','#83b2ff','#c4a3ff'],
@@ -570,6 +580,7 @@
   }
 
   globalThis.paperTouchPage = async (command, value) => {
+    reconnectLayers();
     if (command === 'init') init(value);
     if (command === 'dark-settings') {
       dark = globalThis.paperTouchDark.sanitize(value);
@@ -577,15 +588,15 @@
     }
     if (command === 'global-mode') {
       dark = globalThis.paperTouchDark.sanitize(value.dark);
-      await globalThis.paperTouchPage('paper', value.paper ?? null);
-      setMode(value.mode);
     }
-    if (command === 'paper') {
-      if (value === null) paper = {...paperDefaults};
+    if (command === 'paper' || command === 'global-mode') {
+      const settings = command === 'paper' ? value : value.paper ?? null;
+      if (settings === null) paper = {...paperDefaults};
       for (const key of ['tint', 'grain']) {
-        if (Number.isFinite(value?.[key])) paper[key] = Math.max(0, Math.min(100, value[key]));
+        if (Number.isFinite(settings?.[key])) paper[key] = Math.max(0, Math.min(100, settings[key]));
       }
-      if (mode === 'paper') setMode(mode);
+      if (command === 'global-mode') setMode(value.mode);
+      else if (mode === 'paper') setMode(mode);
     }
     if (command === 'toolbar') {
       toolbar = value === true;

@@ -56,8 +56,14 @@ details .check { justify-content: flex-start; }
 
 #settings { flex:0 0 36px; min-height:36px; padding:0; font-size:19px; }
 
-#web-power { border: 1px solid var(--accent); border-radius: 999px; padding: 3px 9px; }
-#web-power[aria-checked="true"] { color: #fff; background: var(--accent); }
+#web-power {
+  border: 1px solid #856448; border-radius: 999px; padding: 3px 9px;
+  font-weight: 600; min-width: 54px; flex-shrink: 0;
+}
+#web-power[aria-checked="true"] {
+  color: var(--accent); background: var(--active); border-color: var(--active);
+}
+#web-power[aria-checked="true"]:enabled:hover { background: #583b29; }
 
 #paper-settings { margin-top: 12px; }
 #paper-settings h2 { font-size: 15px; margin-bottom: 4px; }

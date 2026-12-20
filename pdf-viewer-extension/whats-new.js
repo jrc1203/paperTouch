@@ -4,6 +4,10 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.56', [
+    'Webpage controls recover when sites remove the markup layer. Restored pages refresh their reading mode.',
+    'The On switch now has a dark background so the label is easier to read.',
+  ]],
   ['0.1.55', ['Text selection now defaults to red on webpages and PDFs. Your saved color choice stays the same.']],
   ['0.1.54', ['PDF selections keep the original lettering. Paper tint starts earlier when opening webpages.']],
   ['0.1.53', ['New visual guide with real webpage and PDF controls. Reopen it from Settings → Getting started.']],

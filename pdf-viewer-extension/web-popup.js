@@ -39,7 +39,7 @@ function showPower() {
 }
 
 async function syncTheme() {
-  await chrome.scripting.executeScript({target:{tabId:tab.id},
+  await chrome.scripting.executeScript({target:{tabId:tab.id}, injectImmediately:true,
     func:() => globalThis.paperTouchSyncSystem?.()});
   showState(await pageCommand('status'));
 }
@@ -86,7 +86,7 @@ for (const button of appearanceButtons) {
 
 async function pageCommand(command, value = null) {
   const [{result}] = await chrome.scripting.executeScript({
-    target: {tabId: tab.id},
+    target: {tabId: tab.id}, injectImmediately:true,
     func: (name, argument) => globalThis.paperTouchPage?.(name, argument),
     args: [command, value],
   });
@@ -178,13 +178,22 @@ async function initializeMarkup() {
   });
 }
 
+function offerRetry() {
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Retry';
+  retry.addEventListener('click', () => location.reload());
+  status.replaceChildren('Couldn’t connect to this page. ', retry);
+}
+
 async function run(action) {
   controls.disabled = true;
   status.textContent = '';
   try {
     await action();
   } catch (error) {
-    status.textContent = error.message;
+    offerRetry();
+    console.warn(error);
   } finally {
     controls.disabled = false;
   }
@@ -237,7 +246,7 @@ async function initWebControls() {
     document.querySelector('#site-name').textContent = url.hostname;
     site = url.hostname;
     await loadWebTools({tabId:tab.id});
-    await chrome.scripting.executeScript({target:{tabId:tab.id},files:['web-dark-auto.js']});
+    await chrome.scripting.executeScript({target:{tabId:tab.id},injectImmediately:true,files:['web-dark-auto.js']});
     const stored = await chrome.storage.local.get(['webPaper','webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode']);
     ({webNormalSites = {}, webThemeEnabled = false, webThemeMode = 'normal'} = stored);
     showPower();
@@ -248,7 +257,9 @@ async function initWebControls() {
     power.disabled = false;
     controls.disabled = false;
   } catch {
-    status.textContent = 'Reading controls are unavailable on this tab.';
+    if (site) offerRetry();
+    else status.textContent = 'Open a regular webpage to use these controls.';
+    return;
   }
 
   for (const button of modeButtons) {
