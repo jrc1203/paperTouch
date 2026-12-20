@@ -4,6 +4,7 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.57', ['Webpage and PDF popups now use 15px text and a wider layout for easier reading.']],
   ['0.1.56', [
     'Webpage controls recover when sites remove the markup layer. Restored pages refresh their reading mode.',
     'The On switch now has a dark background so the label is easier to read.',

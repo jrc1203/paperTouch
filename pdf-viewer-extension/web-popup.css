@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT | Author: JoyRC */
 :root {
   color-scheme: light;
-  font: 13px/1.45 system-ui, sans-serif;
+  font: 15px/1.45 system-ui, sans-serif;
   --desk: #f8f0e2;
   --ink: #382b24;
   --muted: #715e50;
@@ -9,8 +9,8 @@
   --active: #705039;
   --accent: #fff8ed;
 }
-html { width: 410px; background: var(--desk); }
-body { margin: 0; color: var(--ink); }
+html { width: 446px; background: var(--desk); }
+body { margin: 0; color: var(--ink); font: inherit; }
 main { padding: 14px 18px; }
 .desk-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 h1 { margin: 0; font: 600 22px Georgia, serif; }
@@ -67,6 +67,7 @@ details .check { justify-content: flex-start; }
 
 #paper-settings { margin-top: 12px; }
 #paper-settings h2 { font-size: 15px; margin-bottom: 4px; }
-#paper-settings label { display: flex; justify-content: space-between; }
-#paper-settings input { display: block; width: 100%; margin: 4px 0 9px; accent-color: var(--active); }
+#paper-settings p { margin: 4px 0 8px; }
+#paper-settings label { display: flex; justify-content: space-between; margin: 0; }
+#paper-settings input { display: block; width: 100%; margin: 0 0 5px; accent-color: var(--active); }
 .paper-presets { display: flex; gap: 6px; margin-bottom: 10px; }
