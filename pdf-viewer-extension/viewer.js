@@ -1,37 +1,30 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
 import {pdfFilename, suggestedFilename} from './pdf-filename.js';
-import {waitForDownload} from './download-status.js';
 import {PdfJsEngine} from './engine.js';
-import {initReadingModes, paperGrain, paperWear} from './reading-modes.js';
-import {makeDarkCanvas} from './smart-dark.js';
 import {createAnnotations} from './annotations.js';
+import {createRenderer} from './pdf-render.js';
+import {createSearch} from './pdf-search.js';
+import {createSidebar} from './pdf-sidebar.js';
+import {initProperties} from './pdf-properties.js';
+import {initOutput} from './pdf-output.js';
+import {initLaser} from './pdf-laser.js';
+import {MAX_VIEWER_PAGES, PdfLimitError, readPdfStream} from './pdf-stream.js';
+import {watchPaperAppearance, progressKey} from './reading-preferences.js';
+
 document.querySelector('.workspace').append(
     document.querySelector('#annotation-panel-template').content.cloneNode(true));
-import {watchPaperAppearance, progressKey} from './reading-preferences.js';
 
 const list = document.querySelector('#pages');
 const status = document.querySelector('#status');
 const title = document.querySelector('#title');
 const fallbackButton = document.querySelector('#fallback');
-const sidebar = document.querySelector('#sidebar');
-const thumbnailPanel = document.querySelector('#thumbnail-panel');
-const outlinePanel = document.querySelector('#outline-panel');
-const findBar = document.querySelector('#find-bar');
-const findQuery = document.querySelector('#find-query');
-const findCount = document.querySelector('#find-count');
 const pageNumberInput = document.querySelector('#page-number');
 const pageCountLabel = document.querySelector('#page-count');
 const zoomInput = document.querySelector('#zoom-value');
 const records = new Map();
 const activeRenders = new Map();
 const visiblePages = new Set();
-const thumbnailCanvases = new Map();
-let searchMatches = [];
-let searchIndex = -1;
-let searchTimer;
-let searchController;
-let matchesByPage = new Map();
 let engine;
 let fallbackAvailable = false;
 let currentPage = 1;
@@ -51,19 +44,21 @@ let fileProgressKey;
 let progressTimer;
 let pendingProgress;
 let lastSavedProgress;
-let printRunning = false;
 const BASE_SCALE = 300 / 72;
 let pageTurn;
-const smartCache = new Map();
-const SMART_CACHE_PIXELS = 8_000_000;
-const annotations = createAnnotations(list, document.querySelector('#annotation-tools'),
-    status, renderMarks);
 
-initReadingModes(mode => {
-  if (mode === 'smart-dark') {
-    for (const [page, active] of activeRenders) prepareSmartDark(page, active);
-  }
-});
+// The engine and view change after startup. Read them when each action runs.
+const getEngine = () => engine;
+const getDocumentState = () => ({engine, documentInfo, currentPage, rotation, originalBytes, fileName, downloadName});
+const navigation = createSidebar({records, getEngine, goToPage, fitPage,
+  getProgressKey: () => fileProgressKey, getCurrentPage: () => currentPage,
+  isPresenting: () => Boolean(presentationState)});
+const annotations = createAnnotations(list, document.querySelector('#annotation-tools'),
+    status, navigation.renderMarks);
+const search = createSearch({records, activeRenders, getEngine, goToPage, setPresentationToolbarHidden});
+const {findBar, placeFind, setFindOpen} = search;
+const {renderPage, releasePage} = createRenderer({records, activeRenders, annotations, getEngine,
+  getView: () => ({zoom, rotation}), applyHighlights: search.applyHighlights, goToPage, showFailure, BASE_SCALE});
 if (chrome.storage) watchPaperAppearance();
 
 function scheduleProgressSave() {
@@ -108,444 +103,6 @@ async function fallbackToChrome() {
   }
 }
 
-function renderPage(pageElement) {
-  const existing = activeRenders.get(pageElement);
-  if (existing) return existing.ready;
-  const {pageNumber} = records.get(pageElement);
-  pageElement.style.setProperty('--paper-grain', paperGrain(pageNumber));
-  const wear = paperWear(pageNumber);
-  const wearLayer = document.createElement('div');
-  wearLayer.className = 'paper-wear';
-  wearLayer.setAttribute('aria-hidden', 'true');
-  wearLayer.style.setProperty('--paper-marks-image', wear.marks);
-  wearLayer.style.setProperty('--paper-nick-image', wear.nick);
-  for (const effect of ['burn', 'fold']) {
-    if (wear[effect] === 'none') continue;
-    const detail = document.createElement('span');
-    detail.className = `paper-detail paper-${effect}`;
-    detail.style.backgroundImage = wear[effect];
-    wearLayer.append(detail);
-  }
-  pageElement.append(wearLayer);
-  const canvas = document.createElement('canvas');
-  const textContainer = document.createElement('div');
-  textContainer.className = 'textLayer';
-  const linkContainer = document.createElement('div');
-  linkContainer.className = 'linkLayer';
-  const highlights = document.createElement('div');
-  highlights.className = 'matchLayer';
-  highlights.setAttribute('aria-hidden', 'true');
-  pageElement.prepend(canvas);
-  pageElement.append(highlights, textContainer, linkContainer);
-  const annotationLayer = annotations.attach(pageElement, pageNumber, rotation);
-  const active = {canvas, textContainer, linkContainer, highlights, wearLayer, annotationLayer,
-    controller: new AbortController()};
-  activeRenders.set(pageElement, active);
-  active.ready = paintPage(pageElement, pageNumber, active);
-  return active.ready;
-}
-
-async function paintPage(pageElement, pageNumber, active) {
-  const {signal} = active.controller;
-  const options = {scale: BASE_SCALE * zoom, rotation, signal};
-  try {
-    const rendered = await engine.renderPage(pageNumber, active.canvas, options);
-    active.renderTask = rendered.task;
-    if (signal.aborted) rendered.task.cancel();
-    const painted = rendered.task.promise;
-    if (signal.aborted) {
-      await painted;
-      return;
-    }
-    records.get(pageElement).dimensions = {
-      width: rendered.baseWidth,
-      height: rendered.baseHeight,
-    };
-    pageElement.style.width = `${rendered.width}px`;
-    pageElement.style.height = `${rendered.height}px`;
-    const textReady = engine.renderTextLayer(pageNumber, active.textContainer, options)
-        .then(async ({layer, ready}) => {
-          active.textLayer = layer;
-          if (signal.aborted) layer.cancel();
-          await ready;
-          if (!signal.aborted) {
-            active.textDivs = layer.textDivs;
-            applyHighlights(pageElement);
-          }
-        }).catch(error => reportLayerError(signal, 'text', error));
-    const linksReady = engine.getPageLinks(pageNumber, options).then(links => {
-      if (!signal.aborted) drawLinks(active.linkContainer, links);
-    }).catch(error => reportLayerError(signal, 'links', error));
-    await painted;
-    if (!signal.aborted) document.querySelector('#pdf-loading').hidden = true;
-    if (!signal.aborted) {
-      active.painted = {options, rendered};
-      if (document.documentElement.dataset.readingMode === 'smart-dark') {
-        prepareSmartDark(pageElement, active);
-      }
-    }
-    await Promise.all([textReady, linksReady]);
-  } catch (error) {
-    if (signal.aborted || error.name === 'RenderingCancelledException') return;
-    releasePage(pageElement);
-    showFailure('Could not render page ' + pageNumber + '. Revisit the page to retry.');
-    console.error('PDF page render failed', error);
-  }
-}
-
-async function prepareSmartDark(page, active) {
-  if (!active.painted || active.smartStarted) return;
-  active.smartStarted = true;
-  const {options, rendered} = active.painted;
-  const {pageNumber} = records.get(page);
-  const key = [pageNumber, options.scale, options.rotation, rendered.pixelRatio].join(':');
-  try {
-    let darkCanvas = smartCache.get(key);
-    if (!smartCache.has(key)) {
-      const regions = await engine.getImageRegions(pageNumber, options, rendered, active.canvas);
-      if (options.signal.aborted) return;
-      darkCanvas = regions ? makeDarkCanvas(active.canvas, regions) : null;
-    }
-    smartCache.delete(key);
-    smartCache.set(key, darkCanvas);
-    let pixels = 0;
-    for (const canvas of smartCache.values()) pixels += canvas ? canvas.width * canvas.height : 0;
-    while (pixels > SMART_CACHE_PIXELS || smartCache.size > 48) {
-      const oldest = smartCache.keys().next().value;
-      const canvas = smartCache.get(oldest);
-      if (canvas) pixels -= canvas.width * canvas.height;
-      smartCache.delete(oldest);
-    }
-    if (!darkCanvas) return;
-    darkCanvas.className = 'smart-dark-canvas';
-    active.darkCanvas = darkCanvas;
-    active.canvas.classList.add('has-smart-dark');
-    active.canvas.after(darkCanvas);
-  } catch (error) {
-    console.warn('Using gentle dim for PDF page', pageNumber, error);
-  }
-}
-
-function reportLayerError(signal, layer, error) {
-  if (!signal.aborted) console.warn('Could not load PDF ' + layer, error);
-}
-
-function releasePage(pageElement) {
-  const active = activeRenders.get(pageElement);
-  if (!active) return;
-  active.controller.abort();
-  active.renderTask?.cancel();
-  active.textLayer?.cancel();
-  active.canvas.width = 0;
-  active.canvas.height = 0;
-  active.canvas.remove();
-  active.darkCanvas?.remove();
-  active.textContainer.remove();
-  active.linkContainer.remove();
-  active.highlights.remove();
-  active.wearLayer.remove();
-  active.annotationLayer.remove();
-  pageElement.style.removeProperty('--paper-grain');
-  activeRenders.delete(pageElement);
-}
-
-function drawLinks(container, links) {
-  for (const link of links) {
-    const anchor = document.createElement('a');
-    anchor.className = 'pdf-link';
-    anchor.style.cssText = `left:${link.rect.left}px;top:${link.rect.top}px;width:${link.rect.width}px;height:${link.rect.height}px`;
-    if (Number.isInteger(link.pageNumber) && link.pageNumber > 0) {
-      anchor.href = `#page=${link.pageNumber}`;
-      anchor.setAttribute('aria-label', `Go to page ${link.pageNumber}`);
-      anchor.addEventListener('click', event => {
-        event.preventDefault();
-        goToPage(link.pageNumber);
-      });
-    } else if (link.url) {
-      try {
-        const url = new URL(link.url);
-        if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) continue;
-        anchor.href = url.href;
-        anchor.setAttribute('aria-label', url.href);
-        anchor.title = url.href;
-        anchor.target = '_blank';
-        anchor.rel = 'noopener noreferrer';
-        anchor.referrerPolicy = 'no-referrer';
-      } catch { continue; }
-    } else continue;
-    container.append(anchor);
-  }
-}
-
-function applyHighlights(page) {
-  const active = activeRenders.get(page);
-  if (!active?.textDivs) return;
-  const bounds = page.getBoundingClientRect();
-  const boxes = document.createDocumentFragment();
-  for (const match of matchesByPage.get(records.get(page).pageNumber) || []) {
-    for (const segment of match.segments) {
-      const node = active.textDivs[segment.index]?.firstChild;
-      if (!node || segment.end > node.length) continue;
-      const range = document.createRange();
-      range.setStart(node, segment.start);
-      range.setEnd(node, segment.end);
-      for (const rect of range.getClientRects()) {
-        if (!rect.width || !rect.height) continue;
-        const box = document.createElement('span');
-        box.className = 'search-hit';
-        if (match === searchMatches[searchIndex]) box.classList.add('current');
-        box.style.left = (rect.left - bounds.left) + 'px';
-        box.style.top = (rect.top - bounds.top) + 'px';
-        box.style.width = rect.width + 'px';
-        box.style.height = rect.height + 'px';
-        boxes.append(box);
-      }
-    }
-  }
-  active.highlights.replaceChildren(boxes);
-}
-
-async function navigateMatch(index) {
-  if (!searchMatches.length) return;
-  searchIndex = (index + searchMatches.length) % searchMatches.length;
-  const match = searchMatches[searchIndex];
-  const page = goToPage(match.pageNumber);
-  findCount.textContent = `${searchIndex + 1} / ${searchMatches.length}`;
-  for (const page of activeRenders.keys()) applyHighlights(page);
-  const active = activeRenders.get(page);
-  await active?.ready;
-  if (findBar.hidden || searchMatches[searchIndex] !== match ||
-      activeRenders.get(page) !== active) return;
-  active?.highlights.querySelector('.current')?.scrollIntoView({block: 'center', inline: 'nearest'});
-}
-
-async function runSearch(signal) {
-  const query = findQuery.value.trim();
-  if (!query || !records.size) return;
-  findCount.textContent = 'Searchingâ€¦';
-  const results = await engine.search(query, {signal});
-  if (signal.aborted) return;
-  searchMatches = results;
-  for (const match of results) {
-    if (!matchesByPage.has(match.pageNumber)) matchesByPage.set(match.pageNumber, []);
-    matchesByPage.get(match.pageNumber).push(match);
-  }
-  searchIndex = searchMatches.length ? 0 : -1;
-  findCount.textContent = searchMatches.length ? `1 / ${searchMatches.length}` : '0 / 0';
-  for (const page of activeRenders.keys()) applyHighlights(page);
-  if (searchIndex >= 0) await navigateMatch(0);
-}
-
-function resetSearch() {
-  clearTimeout(searchTimer);
-  searchController?.abort();
-  searchMatches = [];
-  matchesByPage.clear();
-  searchIndex = -1;
-  findCount.textContent = '0 / 0';
-  for (const page of activeRenders.keys()) applyHighlights(page);
-}
-
-async function renderThumbnail(button) {
-  if (thumbnailCanvases.has(button)) return;
-  const canvas = document.createElement('canvas');
-  const controller = new AbortController();
-  const active = {canvas, controller};
-  thumbnailCanvases.set(button, active);
-  button.firstElementChild.append(canvas);
-  try {
-    const result = await engine.renderThumbnail(Number(button.dataset.pageNumber),
-        canvas, {signal: controller.signal});
-    active.task = result.task;
-    if (controller.signal.aborted) active.task.cancel();
-    await active.task.promise;
-  } catch (error) {
-    if (!controller.signal.aborted) console.warn('PDF thumbnail failed', error);
-    if (thumbnailCanvases.get(button) === active) releaseThumbnail(button);
-  }
-}
-
-function releaseThumbnail(button) {
-  const active = thumbnailCanvases.get(button);
-  if (!active) return;
-  active.controller.abort();
-  active.task?.cancel();
-  active.canvas.width = 0;
-  active.canvas.height = 0;
-  active.canvas.remove();
-  thumbnailCanvases.delete(button);
-}
-
-const thumbnailObserver = new IntersectionObserver(entries => {
-  for (const entry of entries) {
-    if (entry.isIntersecting) renderThumbnail(entry.target);
-    else releaseThumbnail(entry.target);
-  }
-}, {root: sidebar, rootMargin: '250px 0px'});
-
-function setSidebarTab(tab) {
-  for (const [name, panel] of [['thumbnails', thumbnailPanel], ['outline', outlinePanel],
-    ['marks', document.querySelector('#marks-panel')]]) {
-    panel.hidden = tab !== name;
-    document.querySelector('#show-' + name).setAttribute('aria-pressed', String(tab === name));
-  }
-}
-
-function pageJump(page, label) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = label;
-  button.addEventListener('click', () => goToPage(page));
-  return button;
-}
-
-function renderMarks(marks) {
-  const panel = document.querySelector('#mark-list');
-  panel.replaceChildren();
-  if (!marks.length) {
-    panel.textContent = 'Your highlights and pen marks appear here.';
-    return;
-  }
-  const groups = new Set();
-  const pages = new Map();
-  for (const mark of [...marks].sort((first, second) => first.page - second.page)) {
-    const group = mark.group && mark.group + ':' + mark.page;
-    if (group && groups.has(group)) continue;
-    if (group) groups.add(group);
-    if (!pages.has(mark.page)) pages.set(mark.page, []);
-    pages.get(mark.page).push(mark.text?.trim().slice(0, 160) ||
-      (mark.kind === 'highlight' || mark.freeHighlight ? 'Highlight' : 'Pen mark'));
-  }
-  for (const [page, marksOnPage] of pages) {
-    const entry = document.createElement('div');
-    const items = document.createElement('ul');
-    for (const label of marksOnPage) {
-      const item = document.createElement('li');
-      item.textContent = label;
-      items.append(item);
-    }
-    entry.append(pageJump(page, 'Page ' + page), items);
-    panel.append(entry);
-  }
-}
-
-const bookmarkPanel = document.querySelector('#bookmark-panel');
-const saveBookmark = document.querySelector('#save-bookmark');
-
-async function renderBookmarks() {
-  if (!fileProgressKey) return;
-  const key = 'bookmarks:' + fileProgressKey;
-  const pages = (await chrome.storage.local.get(key))[key] ?? [];
-  const panel = document.querySelector('#bookmark-list');
-  panel.replaceChildren();
-  if (!pages.length) panel.textContent = 'No bookmarked pages yet.';
-  for (const page of pages) {
-    const row = document.createElement('div');
-    const jump = pageJump(page, 'Page ' + page);
-    jump.addEventListener('click', () => bookmarkPanel.hidePopover());
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.textContent = 'Remove';
-    remove.setAttribute('aria-label', 'Remove bookmark for page ' + page);
-    remove.addEventListener('click', () => changeBookmark(page, false));
-    row.append(jump, remove);
-    panel.append(row);
-  }
-}
-
-let bookmarkWrite = Promise.resolve();
-function changeBookmark(page, save) {
-  if (!fileProgressKey) return;
-  const key = 'bookmarks:' + fileProgressKey;
-  bookmarkWrite = bookmarkWrite.then(async () => {
-    const pages = new Set((await chrome.storage.local.get(key))[key]);
-    if (save) pages.add(page);
-    else pages.delete(page);
-    await chrome.storage.local.set({[key]: [...pages].sort((a,b) => a - b)});
-    await renderBookmarks();
-    document.querySelector('#bookmark-status').textContent =
-      save ? 'Bookmarked page ' + page : 'Removed bookmark for page ' + page;
-  }).catch(reportBookmarkError);
-}
-
-function reportBookmarkError() {
-  document.querySelector('#bookmark-status').textContent = 'Could not access saved bookmarks.';
-}
-
-saveBookmark.addEventListener('click', () => changeBookmark(currentPage, true));
-bookmarkPanel.addEventListener('toggle', event => {
-  if (event.newState === 'open') renderBookmarks().catch(reportBookmarkError);
-});
-renderMarks([]);
-
-function addOutline(items, parent) {
-  for (const item of items) {
-    const entry = document.createElement('div');
-    const row = document.createElement('div');
-    row.className = 'outline-row';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'outline-item';
-    button.textContent = item.title || 'Section';
-    button.disabled = !item.pageNumber;
-    if (item.pageNumber) button.addEventListener('click', () => goToPage(item.pageNumber));
-    if (item.children?.length) {
-      const children = document.createElement('div');
-      children.className = 'outline-children';
-      children.hidden = true;
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'outline-toggle';
-      toggle.textContent = 'â€º';
-      toggle.setAttribute('aria-label', 'Subsections of ' + button.textContent);
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.addEventListener('click', () => {
-        children.hidden = !children.hidden;
-        toggle.setAttribute('aria-expanded', String(!children.hidden));
-        if (!children.hidden && !children.hasChildNodes()) addOutline(item.children, children);
-      });
-      row.append(toggle);
-      entry.append(row, children);
-    } else {
-      entry.append(row);
-    }
-    row.append(button);
-    parent.append(entry);
-  }
-}
-
-function createThumbnails(pageCount) {
-  for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
-    const button = document.createElement('button');
-    button.className = 'thumbnail-item';
-    button.dataset.pageNumber = String(pageNumber);
-    const preview = document.createElement('span');
-    preview.className = 'thumbnail-preview';
-    button.append(preview, `Page ${pageNumber}`);
-    button.addEventListener('click', () => goToPage(pageNumber));
-    thumbnailPanel.append(button);
-    thumbnailObserver.observe(button);
-  }
-}
-
-const sidebarToggle = document.querySelector('#toggle-sidebar');
-sidebarToggle.setAttribute('aria-controls', 'sidebar');
-sidebarToggle.setAttribute('aria-expanded', 'false');
-sidebarToggle.addEventListener('click', () => {
-  const open = sidebar.dataset.open !== 'true';
-  sidebar.dataset.open = String(open);
-  sidebar.inert = !open;
-  sidebarToggle.setAttribute('aria-expanded', String(open));
-  // Refit after the panel reaches its final width, including reduced motion.
-  sidebar.getBoundingClientRect();
-  Promise.allSettled(sidebar.getAnimations().map(animation => animation.finished)).then(() => {
-    if (sidebar.dataset.open === String(open) && records.size && !presentationState) fitPage(true).catch(console.warn);
-  });
-});
-document.querySelector('#show-thumbnails').addEventListener('click', () => setSidebarTab('thumbnails'));
-document.querySelector('#show-outline').addEventListener('click', () => setSidebarTab('outline'));
-document.querySelector('#show-marks').addEventListener('click', () => setSidebarTab('marks'));
-const findButton = document.querySelector('#show-find');
 const toolbar = document.querySelector('.toolbar');
 const annotationTray = document.querySelector('#annotation-tools');
 const annotationButton = document.querySelector('#annotation-toggle');
@@ -564,86 +121,7 @@ annotationButton.addEventListener('click', () => {
   }
 });
 
-const propertiesDialog = document.querySelector('#document-properties');
-document.querySelector('#show-document-properties').addEventListener('click', async () => {
-  if (!documentInfo || propertiesDialog.open) return;
-  document.querySelector('#viewer-options').hidePopover();
-  const info = documentInfo;
-  const [pageSize, signatures] = await Promise.all([
-    engine.getPageSize(currentPage, 1, rotation).catch(() => null),
-    engine.getSignatureSummary().catch(() => null),
-  ]);
-  const size = originalBytes.byteLength;
-  const formattedSize = size >= 1e6 ? `${(size / 1e6).toFixed(1)} MB` : `${(size / 1e3).toFixed(1)} KB`;
-  const dimensions = pageSize ? `${(pageSize.width / 72).toFixed(2)} Ã— ${(pageSize.height / 72).toFixed(2)} in` +
-      (pageSize.width >= pageSize.height ? ' (landscape)' : ' (portrait)') : null;
-  const groups = [
-    [['File name', fileName], ['File size', formattedSize]],
-    [['Title', info.Title], ['Author', info.Author], ['Subject', info.Subject], ['Keywords', info.Keywords],
-      ['Created', info.created?.toLocaleString()], ['Modified', info.modified?.toLocaleString()],
-      ['Application', info.Creator]],
-    [['PDF producer', info.Producer], ['PDF version', info.PDFFormatVersion],
-      ['Page count', info.pageCount], ['Page size', dimensions],
-      ['Fast web view', yesNo(info.IsLinearized)], ['Interactive forms', yesNo(info.IsAcroFormPresent)],
-      ['XFA forms', yesNo(info.IsXFAPresent)], ['PDF/A claim', info.claimedPdfA ?
-        info.claimedPdfA + ' (declared, not validated)' : 'None declared']],
-    [['Digital signatures', signatures === null ? 'Unavailable' : signatures.length || 'None detected'],
-      ['Integrity', 'Signature authenticity and tampering are not verified. Metadata dates are editable.']],
-    ...(signatures ?? []).map((signature, index) => [
-      [`Signature ${index + 1}`, signature.signerName || signature.fieldName],
-      ['Signing date', signature.signed?.toLocaleString()], ['Signature format', signature.subFilter],
-      ['Signed range', signature.coversWholeDocument ? 'Covers this file' : 'Does not cover this entire file'],
-      ['Later PDF revisions', String(signature.modificationsAfterSignature ?? 'Unknown')],
-    ]),
-  ];
-  const details = propertiesDialog.querySelector('dl');
-  details.replaceChildren();
-  const raw = propertiesDialog.querySelector('#raw-metadata');
-  raw.open = false;
-  raw.querySelector('pre').textContent = info.rawMetadata || 'No XMP metadata is embedded in this PDF.';
-  for (const fields of groups) {
-    const group = document.createElement('div');
-    for (const [label, value] of fields) {
-      const term = document.createElement('dt');
-      const description = document.createElement('dd');
-      term.textContent = label;
-      description.textContent = value || 'â€”';
-      group.append(term, description);
-    }
-    details.append(group);
-  }
-  if (!propertiesDialog.open) propertiesDialog.showModal();
-});
-
-function yesNo(value) {
-  return typeof value === 'boolean' ? (value ? 'Yes' : 'No') : null;
-}
-
-function placeFind() {
-  if (findBar.hidden) return;
-  const anchor = findButton.getBoundingClientRect();
-  const left = Math.max(8, Math.min(window.innerWidth - findBar.offsetWidth - 8,
-      (anchor.left + anchor.right - findBar.offsetWidth) / 2));
-  findBar.style.left = `${left}px`;
-  findBar.style.top = `${Math.max(anchor.bottom + 7, 8)}px`;
-}
-
-function setFindOpen(open, returnFocus = false) {
-  if (open) setPresentationToolbarHidden(false);
-  findBar.hidden = !open;
-  findButton.setAttribute('aria-expanded', String(open));
-  if (open) {
-    placeFind();
-    findQuery.focus();
-    if (findQuery.value.trim()) scheduleSearch();
-  } else {
-    resetSearch();
-    if (returnFocus) findButton.focus();
-  }
-}
-
-findButton.addEventListener('click', () => setFindOpen(findBar.hidden));
-document.querySelector('#close-find').addEventListener('click', () => setFindOpen(false, true));
+initProperties(getDocumentState);
 function placeToolbarPanels() {
   placeFind();
   const bottom = toolbar.offsetHeight + 14;
@@ -653,35 +131,6 @@ function placeToolbarPanels() {
 new ResizeObserver(placeToolbarPanels).observe(toolbar);
 toolbar.addEventListener('transitionend', placeToolbarPanels);
 window.addEventListener('resize', placeToolbarPanels);
-document.querySelector('#find-next').addEventListener('click', () => navigateMatch(searchIndex + 1));
-document.querySelector('#find-previous').addEventListener('click', () => navigateMatch(searchIndex - 1));
-function scheduleSearch() {
-  resetSearch();
-  searchController = new AbortController();
-  const {signal} = searchController;
-  searchTimer = setTimeout(() => runSearch(signal).catch(error => {
-    if (!signal.aborted) {
-      findCount.textContent = 'Search failed';
-      console.warn('PDF search failed', error);
-    }
-  }), 200);
-}
-findQuery.addEventListener('input', scheduleSearch);
-findQuery.addEventListener('keydown', event => {
-  if (event.key === 'Enter') navigateMatch(searchIndex + (event.shiftKey ? -1 : 1));
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    event.stopPropagation();
-    setFindOpen(false, true);
-  }
-});
-document.addEventListener('keydown', event => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
-    event.preventDefault();
-    setFindOpen(true);
-    findQuery.select();
-  }
-});
 
 const observer = new IntersectionObserver(entries => {
   for (const entry of entries) {
@@ -1045,151 +494,7 @@ function setSpread(enabled) {
   if (records.size) goToPage(selectedPage);
 }
 document.querySelector('#presentation').addEventListener('click', enterPresentation);
-const printButton = document.querySelector('#print');
-const printRange = document.querySelector('#print-range');
-const printFirst = document.querySelector('#print-first');
-const printLast = document.querySelector('#print-last');
-let lastPrintRange;
-printButton.addEventListener('click', showPrintRange);
-printRange.addEventListener('submit', event => {
-  if (event.submitter?.value === 'cancel') return;
-  event.preventDefault();
-  if (printFirst.valueAsNumber > printLast.valueAsNumber) {
-    printLast.setCustomValidity('The last page must be at or after the first page.');
-    printLast.reportValidity();
-    return;
-  }
-  printRange.close();
-  lastPrintRange = [printFirst.valueAsNumber, printLast.valueAsNumber];
-  printDocument(...lastPrintRange);
-});
-document.querySelector('#print-all').addEventListener('click', () => {
-  printRange.close();
-  lastPrintRange = [1, records.size];
-  printDocument(...lastPrintRange);
-});
-printRange.addEventListener('input', () => printLast.setCustomValidity(''));
-
-function showPrintRange() {
-  if (!records.size || printRunning || printRange.open) return;
-  printFirst.max = printLast.max = String(records.size);
-  printFirst.value = String(lastPrintRange?.[0] ?? 1);
-  printLast.value = String(lastPrintRange?.[1] ?? records.size);
-  printLast.setCustomValidity('');
-  printRange.showModal();
-}
-document.querySelector('#download').addEventListener('click', () => downloadDocument(originalBytes, downloadName));
-const saveAnnotated = document.querySelector('#save-annotated-pdf');
-const annotationSave = document.querySelector('#annotation-save');
-document.querySelector('#dismiss-annotation-save').addEventListener('click', () => {
-  annotationSave.hidden = true;
-});
-document.querySelector('#annotation-export').addEventListener('click', () => {
-  saveAnnotated.click();
-});
-saveAnnotated.addEventListener('click', async () => {
-  if (!engine || !originalBytes || saveAnnotated.disabled) return;
-  saveAnnotated.disabled = true;
-  const marks = annotations.getMarks();
-  try {
-    const bytes = marks.length ? await engine.saveAnnotations(marks) : originalBytes;
-    const name = downloadName.replace(/\.pdf$/i, '') + ' (annotated).pdf';
-    if (await downloadDocument(bytes, name)) annotations.acknowledgeExport(marks);
-  } catch (error) {
-    status.textContent = 'Could not save annotations to PDF';
-    console.error(error);
-  } finally {
-    saveAnnotated.disabled = false;
-  }
-});
-
-async function downloadDocument(data, filename) {
-  if (!data) return false;
-  const file = new File([data], filename, {type: 'application/pdf'});
-  const url = URL.createObjectURL(file);
-  try {
-    // Let Chrome handle the explicit name without a competing global listener.
-    const id = await chrome.downloads.download({url, filename, conflictAction: 'uniquify', saveAs: true});
-    status.textContent = 'Download started';
-    const saved = await waitForDownload(id);
-    status.textContent = saved ? 'PDF saved' : 'Download did not complete';
-    return saved;
-  } catch (error) {
-    status.textContent = 'PDF was not saved';
-    console.warn('PDF download did not complete', error);
-    return false;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-async function printDocument(first, last) {
-  if (!records.size || printRunning) return;
-  printRunning = true;
-  printButton.disabled = true;
-  const printRotation = rotation;
-  const output = document.createElement('div');
-  output.className = 'print-output';
-  document.body.append(output);
-  const pageCount = last - first + 1;
-
-  const imageUrls = [];
-  let annotatedEngine;
-  const canvas = document.createElement('canvas');
-
-  function cleanup() {
-    window.removeEventListener('afterprint', cleanup);
-    for (const url of imageUrls) URL.revokeObjectURL(url);
-    output.remove();
-    document.body.classList.remove('print-ready');
-    printRunning = false;
-    printButton.disabled = false;
-    status.textContent = '';
-  }
-
-  try {
-    status.textContent = 'Preparing printâ€¦';
-    const marks = annotations.getMarks().filter(mark => mark.page >= first && mark.page <= last);
-    let printEngine = engine;
-    if (marks.length) {
-      const bytes = await engine.saveAnnotations(marks);
-      annotatedEngine = new PdfJsEngine();
-      await annotatedEngine.load(bytes, {url:engine.sourceUrl});
-      printEngine = annotatedEngine;
-    }
-    let totalBytes = 0;
-    for (let index = 0; index < pageCount; index++) {
-      const rendered = await printEngine.renderPage(first + index, canvas, {
-        scale: 200 / 72, rotation:printRotation, intent:'print',
-      });
-      await rendered.task.promise;
-      const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/png'));
-      if (!blob) throw new Error('Could not encode a print page.');
-      totalBytes += blob.size;
-      if (totalBytes > 192 * 1024 * 1024) {
-        throw new Error('The print range exceeds the memory limit. Try a smaller range.');
-      }
-      const url = URL.createObjectURL(blob);
-      imageUrls.push(url);
-      const image = new Image();
-      image.src = url;
-      output.append(image);
-      status.textContent = `Preparing printâ€¦ ${index + 1}/${pageCount}`;
-    }
-    // Decode the first sheet before opening print; Chrome loads the remaining images.
-    await output.firstElementChild?.decode();
-    document.body.classList.add('print-ready');
-    window.addEventListener('afterprint', cleanup, {once: true});
-    window.print();
-  } catch (error) {
-    cleanup();
-    status.textContent = error.message || 'Print preparation failed';
-    console.error('PDF print preparation failed', error);
-  } finally {
-    canvas.width = canvas.height = 0;
-    if (annotatedEngine) await annotatedEngine.destroy().catch(console.warn);
-  }
-}
+const {showPrintRange} = initOutput({records, annotations, status, getDocumentState});
 
 async function enterPresentation() {
   if (!records.size || presentationState) return;
@@ -1215,73 +520,7 @@ async function enterPresentation() {
   fitPage(false).catch(console.warn);
 }
 
-const laserButton = document.querySelector('#laser-toggle');
-const laserDot = document.querySelector('#laser-dot');
-const laserTrail = document.querySelector('#laser-trail');
-let laserStroke;
-const laserOn = () => list.classList.contains('laser-active');
-
-function endLaserStroke() {
-  if (!laserStroke) return;
-  const {line} = laserStroke;
-  laserStroke = undefined;
-  laserDot.hidden = true;
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fade = line.animate(reducedMotion ? [{opacity: 1}, {opacity: 0}] :
-    [1, .62, 1, .62, 1, .62, 1, 0].map(opacity => ({opacity, easing: 'ease-in-out'})), {
-    delay: 350, duration: 2450, fill: 'forwards',
-  });
-  fade.finished.then(() => line.remove()).catch(() => {});
-}
-
-function setLaser(enabled) {
-  if (enabled) annotations.clearTool();
-  laserButton.setAttribute('aria-pressed', String(enabled));
-  list.classList.toggle('laser-active', enabled);
-  laserDot.hidden = true;
-  if (!enabled) {
-    endLaserStroke();
-    laserTrail.replaceChildren();
-  }
-}
-
-laserButton.addEventListener('click', () => setLaser(!laserOn()));
-list.addEventListener('pointerdown', event => {
-  if (!laserOn() || event.button !== 0 || laserStroke) return;
-  event.preventDefault();
-  event.stopPropagation();
-  window.getSelection()?.removeAllRanges();
-  list.setPointerCapture(event.pointerId);
-  const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-  laserTrail.replaceChildren(line);
-  const points = line.points;
-  const first = laserTrail.createSVGPoint();
-  first.x = event.clientX;
-  first.y = event.clientY;
-  points.appendItem(first);
-  laserStroke = {id: event.pointerId, line, points};
-}, true);
-list.addEventListener('pointermove', event => {
-  if (!laserOn()) return;
-  laserDot.style.left = `${event.clientX}px`;
-  laserDot.style.top = `${event.clientY}px`;
-  laserDot.hidden = false;
-  if (laserStroke?.id === event.pointerId) {
-    const point = laserTrail.createSVGPoint();
-    point.x = event.clientX;
-    point.y = event.clientY;
-    laserStroke.points.appendItem(point);
-  }
-});
-list.addEventListener('lostpointercapture', event => {
-  if (laserStroke?.id === event.pointerId) endLaserStroke();
-});
-list.addEventListener('click', event => {
-  if (!laserOn()) return;
-  event.preventDefault();
-  event.stopPropagation();
-}, true);
-list.addEventListener('pointerleave', () => { laserDot.hidden = true; });
+const {laserOn, setLaser} = initLaser(list, annotations);
 
 let lastPresentationScroll = 0;
 let presentationDistance = 0;
@@ -1406,37 +645,6 @@ list.addEventListener('scroll', () => {
   requestAnimationFrame(updatePageNumber);
 });
 
-const MAX_PDF_BYTES = 256 * 1024 * 1024;
-const MAX_VIEWER_PAGES = 10_000;
-class PdfLimitError extends Error {}
-
-async function readPdfStream(response, limit = MAX_PDF_BYTES) {
-  const reader = response.body.getReader();
-  let length = 0;
-  const chunks = [];
-  try {
-    while (true) {
-      const {value, done} = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > limit) {
-        await reader.cancel().catch(() => {});
-        throw new PdfLimitError('PDF exceeds the 256 MiB viewer limit. Use Open in Chrome Viewer.');
-      }
-      chunks.push(value);
-    }
-    const bytes = new Uint8Array(length);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    return bytes.buffer;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 async function openPdf() {
   try {
     if (!chrome.mimeHandler) {
@@ -1515,10 +723,10 @@ async function openPdf() {
           + page.offsetHeight * Math.min(1, saved.offset);
       }
     }
-    createThumbnails(metadata.pageCount);
+    navigation.createThumbnails(metadata.pageCount);
     document.querySelector('#my-bookmarks').disabled = !fileProgressKey;
     engine.getOutline().then(outline => {
-      addOutline(outline, outlinePanel);
+      navigation.showOutline(outline);
       document.querySelector('#show-outline').disabled = outline.length === 0;
     }).catch(error => console.warn('Could not load PDF outline', error));
   } catch (error) {
@@ -1533,12 +741,10 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('pagehide', () => {
   saveProgress();
-  clearTimeout(searchTimer);
-  searchController?.abort();
+  search.dispose();
   observer.disconnect();
   pageTracker.disconnect();
-  thumbnailObserver.disconnect();
-  for (const button of thumbnailCanvases.keys()) releaseThumbnail(button);
+  navigation.dispose();
   for (const page of records.keys()) releasePage(page);
   engine?.destroy();
 });

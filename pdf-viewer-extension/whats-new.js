@@ -4,6 +4,7 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.59', ['Internal PDF viewer maintenance. Reading controls and saved settings are unchanged.']],
   ['0.1.58', [
     'Web text boxes respond to Save and Cancel. New edits stay marked as unsaved during export.',
     'Web exports stop if the page is replaced. PDF downloads use a cleaned filename.',
