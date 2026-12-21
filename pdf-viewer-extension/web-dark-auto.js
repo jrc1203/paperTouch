@@ -4,6 +4,7 @@
   if (globalThis.paperTouchSyncSystem || document.contentType === 'application/pdf' ||
       document.body?.matches(':has(> embed[type="application/pdf"]:only-child)')) return;
   const hostname = location.hostname;
+  const siteKey = 'webDisabled:' + hostname;
   const scheme = matchMedia('(prefers-color-scheme: dark)');
   let revision = 0;
   let pdfTab = false;
@@ -43,9 +44,11 @@
 
   async function sync() {
     const requested = ++revision;
-    const {webDarkGlobal, webNormalSites, webThemeEnabled, webThemeMode, webPaper} =
-      await chrome.storage.local.get(['webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode','webPaper']);
+    const stored =
+      await chrome.storage.local.get([siteKey,'webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode','webPaper']);
     if (requested !== revision) return;
+    const {webDarkGlobal, webNormalSites, webThemeMode, webPaper} = stored;
+    const webThemeEnabled = stored.webThemeEnabled && !stored[siteKey];
     const choice = webNormalSites?.[hostname];
     const selected = choice === true ? 'normal' : choice || webThemeMode;
     preview?.remove();
@@ -69,7 +72,7 @@
       if (result?.error) throw new Error(result.error);
     }
     if (requested === revision) {
-      return globalThis.paperTouchPage?.('global-mode', {mode, dark:webDarkGlobal, paper:webPaper});
+      return globalThis.paperTouchPage?.('global-mode', {mode, disabled:!webThemeEnabled, dark:webDarkGlobal, paper:webPaper});
     }
   }
 
@@ -86,7 +89,7 @@
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    if (['webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode','webPaper']
+    if ([siteKey,'webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode','webPaper']
         .some(key => changes[key])) refresh();
   });
   refresh();

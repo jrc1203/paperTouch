@@ -23,7 +23,13 @@
     .surface[data-tool="laser"] { cursor:none; }
     .dot { position:absolute; width:7px; height:7px; border-radius:50%; translate:-50% -50%;
       background:#ff3232; box-shadow:0 0 0 2px #ff3838b0,0 0 9px 3px #ff383870; }
-    .tray { position:absolute; bottom:14px; left:50%; translate:-50% 0; pointer-events:auto;
+    .handle { position:absolute; bottom:0; left:50%; translate:-50% 0; pointer-events:auto;
+      background:#27292d; color:white; width:64px; height:24px; padding:0; border-radius:10px 10px 0 0; }
+    .handle[aria-expanded=true] { bottom:6px; border-radius:0 0 10px 10px; }
+    .handle::before { content:''; display:inline-block; width:9px; height:9px;
+      border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:translateY(2px) rotate(225deg); }
+    .handle[aria-expanded=true]::before { transform:translateY(-3px) rotate(45deg); }
+    .tray { position:absolute; bottom:30px; left:50%; translate:-50% 0; pointer-events:auto;
       display:flex; align-items:center; gap:4px; padding:6px; border:1px solid #4a505a;
       border-radius:16px; background:#27292df5; box-shadow:0 6px 22px #0007;
       color:#eef2f6; font:13px system-ui,sans-serif; max-width:calc(100% - 16px); }
@@ -109,6 +115,21 @@
   let capture;
   let captureTimer;
   let tray;
+  let handle;
+
+  let disabled = false;
+
+  function showToolbar(open, keepHandle = false) {
+    toolbar = open;
+
+    if (!open) selectTool('');
+    if (!tray) return;
+    tray.hidden = !open;
+    handle.hidden = !open && !keepHandle;
+    handle.title = open ? 'Collapse markup toolbar' : 'Show markup toolbar';
+    handle.setAttribute('aria-label', handle.title);
+    handle.setAttribute('aria-expanded', String(open));
+  }
   let dialog;
   let picker;
   let eraserMode = 'whole';
@@ -146,7 +167,12 @@
     laser.dataset.tool = 'laser';
     tray.prepend(laser);
     tray.append(...parts.history.map(build));
-    shadow.append(tray, dialog);
+    handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'handle';
+    handle.hidden = true;
+    handle.addEventListener('click', () => showToolbar(!toolbar, true));
+    shadow.append(tray, handle, dialog);
     const save = get('annotation-export');
     save.setAttribute('aria-label','Save annotated webpage');
     save.title = 'Save annotated webpage';
@@ -563,7 +589,7 @@
   surface.addEventListener('pointerleave', () => { dot.hidden = true; });
   window.addEventListener('scroll', positionInk, {passive:true});
   window.addEventListener('keydown', event => {
-    if (!toolbar || dialog?.open || event.target.matches?.('input, textarea, [contenteditable]')) return;
+    if (disabled || !toolbar || dialog?.open || event.target.matches?.('input, textarea, [contenteditable]')) return;
     if (event.key === 'Escape' && (tool || picker)) selectTool('');
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || key === 'y')) {
@@ -599,6 +625,14 @@
       if (mode === 'dark') globalThis.paperTouchDark.apply(dark);
     }
     if (command === 'global-mode') {
+      disabled = Boolean(value.disabled);
+      if (disabled) {
+        if (dialog?.open) dialog.close();
+        selectTool('');
+        host.style.setProperty('display','none','important');
+      } else {
+        host.style.removeProperty('display');
+      }
       dark = globalThis.paperTouchDark.sanitize(value.dark);
     }
     if (command === 'paper' || command === 'global-mode') {
@@ -610,11 +644,7 @@
       if (command === 'global-mode') setMode(value.mode);
       else if (mode === 'paper') setMode(mode);
     }
-    if (command === 'toolbar') {
-      toolbar = value === true;
-      if (!toolbar) selectTool('');
-      if (tray) tray.hidden = !toolbar;
-    }
+    if (command === 'toolbar' && !disabled) showToolbar(value === true);
     if (command === 'beginCapture') {
       if (capture) endCapture();
       finishStroke();

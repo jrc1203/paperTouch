@@ -4,6 +4,8 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.62', ['Enable or pause paperTouch per website without losing its reading mode.',
+    'Choose Global or This website with the compact switch. Collapse or reopen the markup toolbar from its bottom handle.']],
   ['0.1.61', ['Switch between Global and This website above the four modes. Switching back removes the site override.',
     'Distinct webpage drawing cursors, laser recovery and fixes for dynamic website styles.']],
   ['0.1.60', ['Choose a reading mode for each website independently of the global mode.',

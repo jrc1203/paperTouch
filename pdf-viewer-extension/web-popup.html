@@ -5,12 +5,13 @@
 <title>ρaperτouch</title>
 <link rel="stylesheet" href="web-popup.css">
 <main>
-  <header class="desk-header"><h1>ρaper<span class="wordmark-tau">τ</span>ouch</h1><button id="web-power" type="button" role="switch" aria-label="Apply reading mode across websites" aria-checked="false" disabled>Off</button><span id="site-name"></span><button id="settings" type="button" aria-label="Settings" title="Settings">⚙</button></header>
+  <header class="desk-header"><h1>ρaper<span class="wordmark-tau">τ</span>ouch</h1><button id="web-power" type="button" role="switch" aria-label="Apply reading mode across websites" aria-checked="false" disabled>Off</button><button id="site-name" type="button" aria-pressed="true" disabled></button><button id="settings" type="button" aria-label="Settings" title="Settings">⚙</button></header>
   <fieldset id="controls" disabled>
-    <legend>Webpage reading mode</legend>
-    <button id="site-mode" type="button" role="switch" aria-checked="false" aria-label="Use a separate mode for this website">
-      <span>Global</span><i aria-hidden="true"></i><span>This website</span>
-    </button>
+    <legend class="scope">Webpage reading mode
+      <button id="site-mode" type="button" role="switch" aria-checked="false" aria-label="Use a separate mode for this website">
+        <i aria-hidden="true"></i><span>Global</span>
+      </button>
+    </legend>
     <div class="modes">
       <button type="button" data-mode="normal" aria-pressed="false"><span aria-hidden="true">☀</span>Normal</button>
       <button type="button" data-mode="paper" aria-pressed="false"><span aria-hidden="true">▤</span>Paper</button>

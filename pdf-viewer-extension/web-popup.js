@@ -27,6 +27,7 @@ const appearanceButtons = [...darkPanel.querySelectorAll('[data-appearance]')];
 const appearance = darkPanel.querySelector('[data-dark="mode"]');
 const siteButton = document.querySelector('#site-name');
 let site;
+let siteDisabled = false;
 const siteMode = document.querySelector('#site-mode');
 let dark;
 let webNormalSites = {};
@@ -158,8 +159,11 @@ function showSiteChoice() {
   const choice = webNormalSites[site];
   siteMode.value = choice === true ? 'normal' : choice || '';
   siteMode.setAttribute('aria-checked', String(Boolean(siteMode.value)));
-  siteButton.textContent = site;
-  siteButton.title = site;
+  siteMode.querySelector('span').textContent = siteMode.value ? 'This website' : 'Global';
+  siteButton.textContent = (siteDisabled ? '× ' : '✓ ') + site;
+  siteButton.setAttribute('aria-pressed',String(!siteDisabled));
+  siteButton.title = (siteDisabled ? 'Enable' : 'Disable') + ' paperTouch on ' + site;
+  siteButton.setAttribute('aria-label', siteButton.title);
 }
 
 function serialize(node) {
@@ -194,6 +198,7 @@ function offerRetry() {
 
 async function run(action) {
   controls.disabled = true;
+  siteButton.disabled = power.disabled = true;
   status.textContent = '';
   try {
     await action();
@@ -201,7 +206,8 @@ async function run(action) {
     offerRetry();
     console.warn(error);
   } finally {
-    controls.disabled = false;
+    siteButton.disabled = power.disabled = false;
+    controls.disabled = siteDisabled || !webThemeEnabled;
   }
 }
 
@@ -253,15 +259,17 @@ async function initWebControls() {
     site = url.hostname;
     await loadWebTools({tabId:tab.id});
     await chrome.scripting.executeScript({target:{tabId:tab.id},injectImmediately:true,files:['web-dark-auto.js']});
-    const stored = await chrome.storage.local.get(['webPaper','webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode']);
+    const siteKey = 'webDisabled:' + site;
+    const stored = await chrome.storage.local.get([siteKey,'webPaper','webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode']);
+    siteDisabled = stored[siteKey] === true;
     ({webNormalSites = {}, webThemeEnabled = false, webThemeMode = 'normal'} = stored);
     showPower();
     showSiteChoice();
     await pageCommand('dark-settings', stored.webDarkGlobal);
     showState(await pageCommand('paper', stored.webPaper));
     await syncTheme();
-    power.disabled = false;
-    controls.disabled = false;
+    siteButton.disabled = power.disabled = false;
+    controls.disabled = siteDisabled || !webThemeEnabled;
   } catch {
     if (site) offerRetry();
     else status.textContent = 'Open a regular webpage to use these controls.';
@@ -291,6 +299,14 @@ async function initWebControls() {
       await saveDark(settings);
     }));
   }
+  siteButton.addEventListener('click', () => run(async () => {
+    const key = 'webDisabled:' + site;
+    if (siteDisabled) await chrome.storage.local.remove(key);
+    else await chrome.storage.local.set({[key]:true});
+    siteDisabled = !siteDisabled;
+    showSiteChoice();
+    await syncTheme();
+  }));
   siteMode.addEventListener('click', () => run(() => saveSiteChoice(siteMode.value ? '' : webThemeMode)));
   power.addEventListener('click', () => run(async () => {
     power.disabled = true;
