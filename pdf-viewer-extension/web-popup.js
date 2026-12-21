@@ -27,6 +27,7 @@ const appearanceButtons = [...darkPanel.querySelectorAll('[data-appearance]')];
 const appearance = darkPanel.querySelector('[data-dark="mode"]');
 const siteButton = document.querySelector('#site-name');
 let site;
+const siteMode = document.querySelector('#site-mode');
 let dark;
 let webNormalSites = {};
 let webThemeEnabled = false;
@@ -98,9 +99,10 @@ function showState(state) {
   for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === webThemeMode));
   toolbar.setAttribute('aria-pressed', String(state.toolbar));
   toolbar.textContent = state.toolbar ? 'Hide markup toolbar' : 'Show markup toolbar';
-  darkPanel.hidden = webThemeMode !== 'dark';
-  document.querySelector('#dark-reset').hidden = webThemeMode !== 'dark';
-  document.querySelector('#paper-options').hidden = webThemeMode !== 'paper';
+  const effective = siteMode.value || webThemeMode;
+  darkPanel.hidden = effective !== 'dark';
+  document.querySelector('#dark-reset').hidden = effective !== 'dark';
+  document.querySelector('#paper-options').hidden = effective !== 'paper';
   if (state.dark) {
     dark = state.dark;
     for (const input of darkInputs) {
@@ -142,18 +144,24 @@ async function saveDark(settings) {
   showState(await pageCommand('dark-settings', settings));
 }
 
-async function saveSiteChoice(normal) {
-  if (normal) webNormalSites[site] = true;
-  else delete webNormalSites[site];
+async function saveSiteChoice(mode) {
+  // Preserve existing Normal exceptions saved as true.
+  const {webNormalSites: saved = {}} = await chrome.storage.local.get('webNormalSites');
+  webNormalSites = {...saved, [site]: mode === 'normal' ? true : mode};
+  if (!mode) delete webNormalSites[site];
   await chrome.storage.local.set({webNormalSites});
   showSiteChoice();
+  await syncTheme();
 }
 
 function showSiteChoice() {
-  const follows = webNormalSites[site] !== true;
-  siteButton.textContent = (follows ? '✓ ' : '× ') + site;
+  const choice = webNormalSites[site];
+  siteMode.value = choice === true ? 'normal' : choice || '';
+  const follows = !siteMode.value;
+  siteButton.textContent = (follows ? '✓ ' : choice === true ? '× ' : '◆ ') + site;
   siteButton.setAttribute('aria-pressed',String(follows));
-  siteButton.setAttribute('aria-label', follows ? `Use Normal on ${site}` : `Use global mode on ${site}`);
+  siteButton.title = follows ? 'Use Normal on ' + site : 'Use global mode on ' + site;
+  siteButton.setAttribute('aria-label', siteButton.title);
 }
 
 function serialize(node) {
@@ -284,10 +292,8 @@ async function initWebControls() {
       await saveDark(settings);
     }));
   }
-  siteButton.addEventListener('click', () => run(async () => {
-    await saveSiteChoice(webNormalSites[site] !== true);
-    await syncTheme();
-  }));
+  siteMode.addEventListener('change', () => run(() => saveSiteChoice(siteMode.value)));
+  siteButton.addEventListener('click', () => run(() => saveSiteChoice(siteMode.value ? '' : 'normal')));
   power.addEventListener('click', () => run(async () => {
     power.disabled = true;
     try {

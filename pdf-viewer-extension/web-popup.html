@@ -7,13 +7,22 @@
 <main>
   <header class="desk-header"><h1>ρaper<span class="wordmark-tau">τ</span>ouch</h1><button id="web-power" type="button" role="switch" aria-label="Apply reading mode across websites" aria-checked="false" disabled>Off</button><button id="site-name" type="button" aria-pressed="true" title="Toggle this website’s exception"></button><button id="settings" type="button" aria-label="Settings" title="Settings">⚙</button></header>
   <fieldset id="controls" disabled>
-    <legend>Webpage reading mode</legend>
+    <legend>Global reading mode</legend>
     <div class="modes">
       <button type="button" data-mode="normal" aria-pressed="false"><span aria-hidden="true">☀</span>Normal</button>
       <button type="button" data-mode="paper" aria-pressed="false"><span aria-hidden="true">▤</span>Paper</button>
       <button type="button" data-mode="inverted" aria-pressed="false"><span aria-hidden="true">✦</span>Inverted</button>
       <button type="button" data-mode="dark" aria-pressed="false"><span aria-hidden="true">☾</span>Dark</button>
     </div>
+    <label class="site-mode">This website
+      <select id="site-mode">
+        <option value="">Use global mode</option>
+        <option value="normal">Normal</option>
+        <option value="paper">Paper</option>
+        <option value="inverted">Inverted</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
     <section id="dark-options" aria-label="Dark settings" hidden>
       <div class="appearance" role="group" aria-label="Dark theme appearance">
         <button type="button" data-appearance="1" aria-pressed="true">Dark</button>
@@ -32,9 +41,9 @@
     </section>
     <section id="paper-options" aria-label="Paper settings" hidden>
       <label for="tint">Warmth <output id="tint-value"></output></label>
-      <input id="tint" type="range" min="0" max="100" value="60">
+      <input id="tint" type="range" min="0" max="150" value="60">
       <label for="grain">Grain <output id="grain-value"></output></label>
-      <input id="grain" type="range" min="0" max="100" value="20">
+      <input id="grain" type="range" min="0" max="150" value="20">
       <button id="paper-reset" type="button">Reset Paper to defaults</button>
     </section>
     <button id="toolbar" class="markup-toggle" type="button" aria-pressed="false">Show markup toolbar</button>

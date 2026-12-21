@@ -71,3 +71,5 @@ details .check { justify-content: flex-start; }
 #paper-settings label { display: flex; justify-content: space-between; margin: 0; }
 #paper-settings input { display: block; width: 100%; margin: 0 0 5px; accent-color: var(--active); }
 .paper-presets { display: flex; gap: 6px; margin-bottom: 10px; }
+
+.site-mode { justify-content: space-between; }

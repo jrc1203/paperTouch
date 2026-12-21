@@ -46,9 +46,11 @@
     const {webDarkGlobal, webNormalSites, webThemeEnabled, webThemeMode, webPaper} =
       await chrome.storage.local.get(['webDarkGlobal','webNormalSites','webThemeEnabled','webThemeMode','webPaper']);
     if (requested !== revision) return;
+    const choice = webNormalSites?.[hostname];
+    const selected = choice === true ? 'normal' : choice || webThemeMode;
     preview?.remove();
-    if (webThemeEnabled && !pdfTab && webNormalSites?.[hostname] !== true) {
-      if (webThemeMode === 'paper' && !globalThis.paperTouchPage) previewPaper(webPaper);
+    if (webThemeEnabled && !pdfTab && selected !== 'normal') {
+      if (selected === 'paper' && !globalThis.paperTouchPage) previewPaper(webPaper);
       // The popup can already control a page while a slow resource is pending.
       if (document.readyState === 'loading' && !globalThis.paperTouchPage) {
         await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
@@ -57,7 +59,7 @@
       if (await chrome.runtime.sendMessage({type:'paperTouch-web-context'}) === true) pdfTab = true;
     }
     if (requested !== revision) return;
-    let mode = !pdfTab && webThemeEnabled && webNormalSites?.[hostname] !== true ? webThemeMode : 'normal';
+    let mode = !pdfTab && webThemeEnabled ? selected : 'normal';
     if (!['paper','inverted','dark'].includes(mode)) mode = 'normal';
     if (mode === 'dark' && !globalThis.paperTouchDark?.isActive() && usesNativeDark()) {
       mode = 'normal';

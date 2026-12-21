@@ -136,9 +136,6 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 #pages.laser-active, #pages.laser-active * { cursor: none; user-select: none; }
 #pages.laser-active { touch-action: none; }
 #laser-trail { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; }
-#laser-trail polyline { fill: none; stroke: #ff3038; stroke-width: 2.5;
-  stroke-linecap: round; stroke-linejoin: round;
-  filter: drop-shadow(0 0 2px #ff3038) drop-shadow(0 0 5px #ff3038a0); }
 #laser-dot { position: fixed; z-index: 6; pointer-events: none; translate: -50% -50%;
   width: 7px; height: 7px; border-radius: 50%;
   background: #ff3232; box-shadow: 0 0 0 2px #ff3838b0, 0 0 9px 3px #ff383870; }

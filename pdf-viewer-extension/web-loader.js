@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
 const framework = ['vendor/darkreader/darkreader.js', 'vendor/darkreader/site-fixes.js',
-  'web-dark.js', 'web-page.js'];
+  'web-dark.js', 'laser-trail.js', 'web-page.js'];
 
 export async function loadWebTools(target) {
   const [check] = await chrome.scripting.executeScript({

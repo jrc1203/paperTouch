@@ -329,7 +329,7 @@
     const warmth = paper.tint / 100;
     const cream = `rgb(${255 - 17 * warmth} ${255 - 34 * warmth} ${255 - 64 * warmth})`;
     const density = .47 + paper.grain * .009;
-    const noise = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="${density}" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" opacity="${paper.grain / 145}" filter="url(#n)"/></svg>`;
+    const noise = `<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="${density}" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" opacity="${Math.min(1, paper.grain / 145)}" filter="url(#n)"/></svg>`;
     tint.style.setProperty('background', mode === 'paper'
       ? `url("data:image/svg+xml,${encodeURIComponent(noise)}") ${cream}` : '#ededed', 'important');
     tint.style.setProperty('mix-blend-mode', mode === 'paper' ? 'multiply' : 'difference', 'important');
@@ -487,6 +487,7 @@
     } else if (active.points.length < 4000) {
       if (active.startCaret) active.endCaret = caret(event);
       active.points.push(point);
+      if (active.tool === "laser") return active.line.addPoint(...point);
       const next = drawing.createSVGPoint();
       [next.x, next.y] = point;
       active.line.points.appendItem(next);
@@ -498,7 +499,7 @@
     const {line, id, startCaret, endCaret, ...mark} = active;
     active = undefined;
     if (!line || !mark.points.length) return;
-    if (mark.points.length === 1) {
+    if (mark.tool !== 'laser' && mark.points.length === 1) {
       const extra = drawing.createSVGPoint();
       [extra.x, extra.y] = [mark.points[0][0] + .01, mark.points[0][1]];
       line.points.appendItem(extra);
@@ -536,7 +537,7 @@
     if (tool === 'highlight') active.startCaret = caret(event);
     if (tool === 'laser') laserInk.replaceChildren();
     if (tool !== 'delete') {
-      active.line = shape(active);
+      active.line = tool === 'laser' ? globalThis.paperTouchLaser() : shape(active);
       (tool === 'laser' ? laserInk : ink).append(active.line);
     }
     sample(event);
@@ -595,7 +596,7 @@
       const settings = command === 'paper' ? value : value.paper ?? null;
       if (settings === null) paper = {...paperDefaults};
       for (const key of ['tint', 'grain']) {
-        if (Number.isFinite(settings?.[key])) paper[key] = Math.max(0, Math.min(100, settings[key]));
+        if (Number.isFinite(settings?.[key])) paper[key] = Math.max(0, Math.min(150, settings[key]));
       }
       if (command === 'global-mode') setMode(value.mode);
       else if (mode === 'paper') setMode(mode);

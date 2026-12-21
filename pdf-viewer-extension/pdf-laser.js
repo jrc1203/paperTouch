@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
+import './laser-trail.js';
+
 export function initLaser(list, annotations) {
   const laserButton = document.querySelector('#laser-toggle');
   const laserDot = document.querySelector('#laser-dot');
@@ -38,14 +40,10 @@ export function initLaser(list, annotations) {
     event.stopPropagation();
     window.getSelection()?.removeAllRanges();
     list.setPointerCapture(event.pointerId);
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    const line = globalThis.paperTouchLaser();
     laserTrail.replaceChildren(line);
-    const points = line.points;
-    const first = laserTrail.createSVGPoint();
-    first.x = event.clientX;
-    first.y = event.clientY;
-    points.appendItem(first);
-    laserStroke = {id: event.pointerId, line, points};
+    line.addPoint(event.clientX, event.clientY);
+    laserStroke = {id: event.pointerId, line};
   }, true);
   list.addEventListener('pointermove', event => {
     if (!laserOn()) return;
@@ -53,10 +51,7 @@ export function initLaser(list, annotations) {
     laserDot.style.top = `${event.clientY}px`;
     laserDot.hidden = false;
     if (laserStroke?.id === event.pointerId) {
-      const point = laserTrail.createSVGPoint();
-      point.x = event.clientX;
-      point.y = event.clientY;
-      laserStroke.points.appendItem(point);
+      laserStroke.line.addPoint(event.clientX, event.clientY);
     }
   });
   list.addEventListener('lostpointercapture', event => {
