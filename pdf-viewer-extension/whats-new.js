@@ -4,6 +4,8 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.61', ['Switch between Global and This website above the four modes. Switching back removes the site override.',
+    'Distinct webpage drawing cursors, laser recovery and fixes for dynamic website styles.']],
   ['0.1.60', ['Choose a reading mode for each website independently of the global mode.',
     'Webpage warmth and grain now reach 150%. Laser trails are smoother on webpages and PDFs.']],
   ['0.1.59', ['Internal PDF viewer maintenance. Reading controls and saved settings are unchanged.']],

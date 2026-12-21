@@ -72,4 +72,10 @@ details .check { justify-content: flex-start; }
 #paper-settings input { display: block; width: 100%; margin: 0 0 5px; accent-color: var(--active); }
 .paper-presets { display: flex; gap: 6px; margin-bottom: 10px; }
 
-.site-mode { justify-content: space-between; }
+#site-mode { width:100%; display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:10px; }
+#site-mode i { width:36px; background:#967e67; padding:3px; border-radius:20px; }
+#site-mode i::after { content:''; display:block; width:16px; height:16px; border-radius:50%; background:white; transition:transform .15s; }
+#site-mode[aria-checked=true] i { background:var(--active); }
+#site-mode[aria-checked=true] i::after { transform:translateX(20px); }
+#site-mode[aria-checked=true] span:last-child, #site-mode[aria-checked=false] span:first-child { font-weight:700; }
+#site-name { font-size:13px; }

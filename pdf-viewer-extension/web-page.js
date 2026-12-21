@@ -17,6 +17,9 @@
   sheet.replaceSync(`
     svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
     .surface { position:absolute; inset:0; touch-action:none; cursor:crosshair; }
+    .surface[data-tool="pen"] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 21l2-6L16 4q2-2 4 0t0 4L9 19z' fill='%23fff' stroke='%23252a30' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='m13 7 4 4' stroke='%23252a30' stroke-width='1.5'/%3E%3C/svg%3E") 3 21, crosshair; }
+    .surface[data-tool="delete"] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Cpath d='m3 15 10-11q1-1 2 0l6 6q1 1 0 2l-8 8H7z' fill='%23f7d7e2' stroke='%23252a30' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpath d='m7 11 9 8' stroke='%23252a30' stroke-width='1.5'/%3E%3C/svg%3E") 2 10, crosshair; }
+    .surface[data-tool="note"] { cursor:text; }
     .surface[data-tool="laser"] { cursor:none; }
     .dot { position:absolute; width:7px; height:7px; border-radius:50%; translate:-50% -50%;
       background:#ff3232; box-shadow:0 0 0 2px #ff3838b0,0 0 9px 3px #ff383870; }
@@ -279,7 +282,12 @@
   }
 
   function refreshBrush() {
+    surface.style.removeProperty('cursor');
     const selected = brush[tool];
+    if (tool === 'highlight') {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26"><path d="M2 23l4-7 5 5-9 2M5 15L17 3l6 6-12 12z" fill="'+selected.color+'" stroke="#20242b" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 6l6 6" stroke="#333"/></svg>';
+      surface.style.cursor = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") 2 23, crosshair';
+    }
     get('annotation-style').hidden = !selected;
     if (!selected) return;
     const sizeToggle = get('annotation-size-toggle');
@@ -487,7 +495,7 @@
     } else if (active.points.length < 4000) {
       if (active.startCaret) active.endCaret = caret(event);
       active.points.push(point);
-      if (active.tool === "laser") return active.line.addPoint(...point);
+      if (active.line?.addPoint) return active.line.addPoint(...point);
       const next = drawing.createSVGPoint();
       [next.x, next.y] = point;
       active.line.points.appendItem(next);
@@ -537,7 +545,8 @@
     if (tool === 'highlight') active.startCaret = caret(event);
     if (tool === 'laser') laserInk.replaceChildren();
     if (tool !== 'delete') {
-      active.line = tool === 'laser' ? globalThis.paperTouchLaser() : shape(active);
+      active.line = tool === 'laser' && typeof globalThis.paperTouchLaser === 'function'
+        ? globalThis.paperTouchLaser() : shape(active);
       (tool === 'laser' ? laserInk : ink).append(active.line);
     }
     sample(event);

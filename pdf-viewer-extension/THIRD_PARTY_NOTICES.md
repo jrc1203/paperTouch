@@ -26,6 +26,8 @@ and adapted text layer rules are noted above.
 
 ## Dark Reader
 
+Local compatibility changes in 0.1.61 skip stale variable rules and preserve the original image value for invalid generated selectors.
+
 The webpage dynamic theme uses the `darkreader.js` API bundle
 from [Dark Reader 4.9.135](https://www.npmjs.com/package/darkreader/v/4.9.135).
 The upstream project is [darkreader/darkreader](https://github.com/darkreader/darkreader).

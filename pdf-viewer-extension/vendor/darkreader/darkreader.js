@@ -3863,7 +3863,15 @@
                         if (selector.includes("::after")) {
                             selector = selector.replaceAll("::after", "");
                         }
-                        if (!scope.querySelector(selector)) {
+                        // paperTouch: pseudo-element removal can leave a dangling combinator.
+                        let match;
+                        try {
+                            match = scope.querySelector(selector);
+                        } catch (error) {
+                            if (error.name !== "SyntaxError") throw error;
+                            return urlValue;
+                        }
+                        if (!match) {
                             await new Promise((resolve) => {
                                 if (imageSelectorQueue.has(selector)) {
                                     imageSelectorQueue
@@ -5577,7 +5585,10 @@
                 asyncDeclarations.delete(key);
             }
             function rebuildVarRule(key) {
-                const {rule, target, index} = varDeclarations.get(key);
+                // paperTouch: the stylesheet may have been discarded during async processing.
+                const entry = varDeclarations.get(key);
+                if (!entry) return;
+                const {rule, target, index} = entry;
                 target.deleteRule(index);
                 setRule(target, index, rule);
             }

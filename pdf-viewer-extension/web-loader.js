@@ -5,7 +5,8 @@ const framework = ['vendor/darkreader/darkreader.js', 'vendor/darkreader/site-fi
 
 export async function loadWebTools(target) {
   const [check] = await chrome.scripting.executeScript({
-    target, injectImmediately: true, func: () => typeof globalThis.paperTouchPage === 'function',
+    target, injectImmediately: true, func: () => typeof globalThis.paperTouchPage === 'function' &&
+      typeof globalThis.paperTouchLaser === 'function',
   });
   if (!check.result) {
     await chrome.scripting.executeScript({

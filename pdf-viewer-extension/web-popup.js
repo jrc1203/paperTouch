@@ -96,10 +96,10 @@ async function pageCommand(command, value = null) {
 }
 
 function showState(state) {
-  for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === webThemeMode));
+  const effective = siteMode.value || webThemeMode;
+  for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === effective));
   toolbar.setAttribute('aria-pressed', String(state.toolbar));
   toolbar.textContent = state.toolbar ? 'Hide markup toolbar' : 'Show markup toolbar';
-  const effective = siteMode.value || webThemeMode;
   darkPanel.hidden = effective !== 'dark';
   document.querySelector('#dark-reset').hidden = effective !== 'dark';
   document.querySelector('#paper-options').hidden = effective !== 'paper';
@@ -157,11 +157,9 @@ async function saveSiteChoice(mode) {
 function showSiteChoice() {
   const choice = webNormalSites[site];
   siteMode.value = choice === true ? 'normal' : choice || '';
-  const follows = !siteMode.value;
-  siteButton.textContent = (follows ? '✓ ' : choice === true ? '× ' : '◆ ') + site;
-  siteButton.setAttribute('aria-pressed',String(follows));
-  siteButton.title = follows ? 'Use Normal on ' + site : 'Use global mode on ' + site;
-  siteButton.setAttribute('aria-label', siteButton.title);
+  siteMode.setAttribute('aria-checked', String(Boolean(siteMode.value)));
+  siteButton.textContent = site;
+  siteButton.title = site;
 }
 
 function serialize(node) {
@@ -272,6 +270,7 @@ async function initWebControls() {
 
   for (const button of modeButtons) {
     button.addEventListener('click', () => run(async () => {
+      if (siteMode.value) return saveSiteChoice(button.dataset.mode);
       webThemeMode = button.dataset.mode;
       await chrome.storage.local.set({webThemeMode});
       await syncTheme();
@@ -292,8 +291,7 @@ async function initWebControls() {
       await saveDark(settings);
     }));
   }
-  siteMode.addEventListener('change', () => run(() => saveSiteChoice(siteMode.value)));
-  siteButton.addEventListener('click', () => run(() => saveSiteChoice(siteMode.value ? '' : 'normal')));
+  siteMode.addEventListener('click', () => run(() => saveSiteChoice(siteMode.value ? '' : webThemeMode)));
   power.addEventListener('click', () => run(async () => {
     power.disabled = true;
     try {
