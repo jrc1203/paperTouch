@@ -4,6 +4,8 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.66', ['Navigate using printed PDF page labels. Enter # before a physical page number to jump by file position.',
+    'Inactive PDF pages release rendering resources after their work settles.']],
   ['0.1.65', ['PDF search retains a bounded amount of extracted text and clears it when the document closes.']],
   ['0.1.64', ['Print preview waits for every prepared page to decode.',
     'Search and print status messages display their punctuation correctly.']],

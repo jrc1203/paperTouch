@@ -156,6 +156,14 @@ export function createRenderer({records, activeRenders, annotations, getEngine, 
     active.annotationLayer.remove();
     pageElement.style.removeProperty('--paper-grain');
     activeRenders.delete(pageElement);
+    // Wait for cancelled rendering and text work to settle before releasing PDF.js resources.
+    const engine = getEngine();
+    const pageNumber = records.get(pageElement)?.pageNumber;
+    Promise.resolve(active.ready).catch(() => {}).then(async () => {
+      if (activeRenders.has(pageElement) || !pageNumber || getEngine() !== engine) return;
+      await engine?.cleanupPage(pageNumber, () => !activeRenders.has(pageElement));
+    }).catch(() => {});
+
   }
 
   function drawLinks(container, links) {

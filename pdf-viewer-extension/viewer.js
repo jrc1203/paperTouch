@@ -1,3 +1,4 @@
+import {displayPage, resolvePage} from './page-labels.js';
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
 import {pdfFilename, suggestedFilename} from './pdf-filename.js';
@@ -19,6 +20,7 @@ const list = document.querySelector('#pages');
 const status = document.querySelector('#status');
 const title = document.querySelector('#title');
 const fallbackButton = document.querySelector('#fallback');
+let pageLabels;
 const pageNumberInput = document.querySelector('#page-number');
 const pageCountLabel = document.querySelector('#page-count');
 const zoomInput = document.querySelector('#zoom-value');
@@ -193,7 +195,8 @@ function updatePageNumber() {
     currentPage = closest;
     scheduleProgressSave();
   }
-  pageNumberInput.value = String(currentPage);
+  if (document.activeElement !== pageNumberInput) pageNumberInput.value = displayPage(currentPage, pageLabels);
+  pageNumberInput.title = `PDF page ${currentPage} of ${records.size}. Enter # followed by a physical page number to jump.`;
 }
 
 function goToPage(pageNumber) {
@@ -203,7 +206,8 @@ function goToPage(pageNumber) {
   const previousSpread = Math.floor((currentPage - 1) / 2);
   currentPage = bounded;
   scheduleProgressSave();
-  pageNumberInput.value = String(bounded);
+  pageNumberInput.value = displayPage(bounded, pageLabels);
+  pageNumberInput.title = `PDF page ${bounded} of ${records.size}. Enter # followed by a physical page number to jump.`;
   if (list.classList.contains('page-by-page')) {
     currentSheet?.classList.remove('current-sheet');
     currentSheet = page.closest('.page-spread') || page;
@@ -365,7 +369,9 @@ function rotateBy(amount) {
 }
 
 function commitPageNumber() {
-  goToPage(Number(pageNumberInput.value) || 1);
+  const page = resolvePage(pageNumberInput.value, pageLabels, records.size);
+  if (page) goToPage(page);
+  else pageNumberInput.value = displayPage(currentPage, pageLabels);
 }
 
 pageNumberInput.addEventListener('change', commitPageNumber);
@@ -682,6 +688,12 @@ async function openPdf() {
       throw new PdfLimitError('PDF exceeds the 10,000-page viewer limit. Use Open in Chrome Viewer.');
     }
     documentInfo = metadata;
+    const loadedEngine = engine;
+    loadedEngine.getPageLabels().then(labels => {
+      if (engine !== loadedEngine) return;
+      pageLabels = labels;
+      pageNumberInput.value = displayPage(currentPage, pageLabels);
+    }).catch(console.warn);
     const disposition = Object.entries(streamInfo.responseHeaders ?? {})
         .find(([key]) => key.toLowerCase() === 'content-disposition')?.[1];
     downloadName = suggestedFilename(streamInfo.originalUrl, fileName, metadata.Title,

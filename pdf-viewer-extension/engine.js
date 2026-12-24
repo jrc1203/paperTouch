@@ -37,6 +37,18 @@ export class PdfJsEngine {
     return this.document.numPages;
   }
 
+  async getPageLabels() {
+    return await this.document.getPageLabels();
+  }
+
+  async cleanupPage(pageNumber, stillInactive) {
+    const document = this.document;
+    if (!document) return false;
+    const page = await document.getPage(pageNumber);
+    if (this.document !== document || !stillInactive()) return false;
+    return page.cleanup();
+  }
+
   async getPageSize(pageNumber, scale = 1, rotation = 0) {
     const page = await this.document.getPage(pageNumber);
     const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
