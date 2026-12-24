@@ -3,6 +3,7 @@
 // Keeps PDF.js objects behind the small engine interface used by the UI.
 import * as pdfjs from './vendor/pdfjs/pdf.mjs';
 import {imageRegions} from './smart-dark.js';
+import {SearchTextCache} from './search-text-cache.js';
 
 function markColor(hex, fallback) {
   return /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1).match(/../g).map(n => parseInt(n, 16)) : fallback;
@@ -14,7 +15,7 @@ pdfjs.GlobalWorkerOptions.workerSrc =
 export class PdfJsEngine {
   constructor() {
     this.document = null;
-    this.textCache = new Map();
+    this.textCache = new SearchTextCache();
   }
 
   async load(data, {url} = {}) {
@@ -270,6 +271,7 @@ export class PdfJsEngine {
     const loadingTask = this.loadingTask;
     this.loadingTask = null;
     this.document = null;
+    this.textCache.clear();
     await loadingTask?.destroy();
   }
 }
