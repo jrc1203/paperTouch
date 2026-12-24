@@ -10,6 +10,10 @@ import {createSidebar} from './pdf-sidebar.js';
 import {initProperties} from './pdf-properties.js';
 import {initOutput} from './pdf-output.js';
 import {initLaser} from './pdf-laser.js';
+import {initOcr} from './pdf-ocr.js';
+import {initReadingView} from './reading-view.js';
+import {initResearchNotes} from './research-notes.js';
+import {initAdaptiveRendering} from './adaptive-render.js';
 import {MAX_VIEWER_PAGES, PdfLimitError, readPdfStream} from './pdf-stream.js';
 import {watchPaperAppearance, progressKey} from './reading-preferences.js';
 
@@ -61,6 +65,16 @@ const search = createSearch({records, activeRenders, getEngine, goToPage, setPre
 const {findBar, placeFind, setFindOpen} = search;
 const {renderPage, releasePage} = createRenderer({records, activeRenders, annotations, getEngine,
   getView: () => ({zoom, rotation}), applyHighlights: search.applyHighlights, goToPage, showFailure, BASE_SCALE});
+initAdaptiveRendering({list, visiblePages, records, renderPage, releasePage});
+initReadingView({getState:getDocumentState, goToPage});
+initResearchNotes({getMarks:annotations.getMarks, getState:getDocumentState});
+initOcr({getState:getDocumentState, onRecognized(pageNumber) {
+  const page = list.querySelector('[data-page-number="' + pageNumber + '"]');
+  if (page && activeRenders.has(page)) {
+    releasePage(page);
+    renderPage(page);
+  }
+}});
 if (chrome.storage) watchPaperAppearance();
 
 function scheduleProgressSave() {
@@ -242,7 +256,7 @@ function goToPage(pageNumber) {
 function refreshPageRenders() {
   for (const page of records.keys()) {
     const wasRendered = activeRenders.has(page);
-    if (wasRendered) releasePage(page);
+    if (wasRendered) releasePage(page, {keepPreview: true});
     const record = records.get(page);
     const dimensions = record.dimensions;
     if (dimensions) {

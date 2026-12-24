@@ -28,7 +28,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   }
   if (message?.type === 'paperTouch-load-web-tools' && sender.id === chrome.runtime.id &&
       sender.frameId === 0 && sender.tab && sender.documentId && /^https?:\/\//.test(sender.url ?? '')) {
-    loadWebTools({tabId:sender.tab.id, documentIds:[sender.documentId]})
+    loadWebTools({tabId:sender.tab.id, documentIds:[sender.documentId]}, {dark:message.dark === true})
       .then(() => reply({ok:true}), error => reply({error:error.message}));
     return true;
   }

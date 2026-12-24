@@ -121,10 +121,31 @@
       <label class="menu-setting"><input id="annotation-recovery" type="checkbox"> Restore annotation drafts</label>
       <hr>
       <button id="presentation" type="button" popovertarget="viewer-options" popovertargetaction="hide">Present</button>
+      <button id="show-reading-view" type="button">Text reading view</button>
+      <button id="show-ocr" type="button">Recognize page text (OCR)</button>
       <button id="show-document-properties" type="button">Document Properties</button>
       <hr id="native-viewer-divider" hidden>
       <button id="fallback" type="button" hidden>Open in Chrome Viewer</button>
     </section>
+    <dialog id="reading-view" class="reader-dialog" aria-labelledby="reading-title">
+      <h2 id="reading-title">Text reading view</h2>
+      <p>Text order can differ from the original page, especially in columns and equations.</p>
+      <article id="reading-content" tabindex="0"></article>
+      <footer>
+        <button id="reading-previous" type="button">Previous</button>
+        <span id="reading-page" aria-live="polite"></span>
+        <button id="reading-next" type="button">Next</button>
+        <button id="reading-return" type="button">Return to PDF</button>
+        <form method="dialog"><button>Close</button></form>
+      </footer>
+    </dialog>
+    <dialog id="ocr-dialog" class="reader-dialog" aria-labelledby="ocr-title">
+      <h2 id="ocr-title">Recognize page text</h2>
+      <p>English OCR runs on this device. Recognized text is available until the PDF is closed.</p>
+      <p id="ocr-status" role="status"></p>
+      <button id="ocr-start" type="button">Recognize page</button>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
     <dialog id="document-properties" aria-labelledby="document-properties-title">
       <h2 id="document-properties-title">Document properties</h2>
       <dl></dl>
@@ -145,7 +166,7 @@
           <button id="show-outline" class="icon-button" type="button" aria-pressed="false" aria-label="Outline" title="Outline"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M10 8h6m-6 4h6m-6 4h6M7.5 8h.1m-.1 4h.1m-.1 4h.1"/></svg></button>
           <button id="show-marks" class="icon-button" type="button" aria-pressed="false" aria-label="My Marks" title="My Marks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 16 10-11 4 4L9 20H5Zm8-9 4 4"/></svg></button>
         </nav>
-        <div id="marks-panel" hidden><strong>My Marks</strong><div id="mark-list"></div></div>
+        <div id="marks-panel" hidden><strong>My Marks</strong><button id="export-research-notes" type="button">Export notes (.md)</button><div id="mark-list"></div></div>
         <div id="thumbnail-panel"></div>
         <div id="outline-panel" hidden></div>
       </aside>

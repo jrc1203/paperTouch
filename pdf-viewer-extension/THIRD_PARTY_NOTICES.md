@@ -38,3 +38,19 @@ through Dark Reader's diagnostic logger while preserving its error response.
 The full [Dynamic theme fixes config](https://github.com/darkreader/darkreader/blob/02973dedcf19484fcf64d1760c115113ed59b122/src/config/dynamic-theme-fixes.config)
 is bundled as `vendor/darkreader/site-fixes.js`. Its header records the exact
 source revision, and `scripts/update-dark-reader-fixes.py` regenerates it.
+
+## Local OCR
+
+- [Tesseract.js 6.0.1](https://github.com/naptha/tesseract.js/tree/v6.0.1)
+  supplies `vendor/tesseract/tesseract.min.js` and `worker.min.js` from
+  `dist/`. Apache-2.0; see `LICENSE-tesseract-js.md` and the adjacent
+  bundled dependency notices.
+- [Tesseract.js core 6.0.0](https://github.com/naptha/tesseract.js-core/tree/v6.0.0)
+  supplies `tesseract-core-lstm.wasm.js`. Apache-2.0; see
+  `LICENSE-tesseract-core.txt`.
+- [English trained data](https://github.com/naptha/tessdata) is
+  `@tesseract.js-data/eng@1.0.0`, `4.0.0_best_int/eng.traineddata.gz`.
+  The package declares MIT; its overview is in `README-language-data.md`.
+  The upstream trained-data repository distributes data under Apache-2.0;
+  see `LICENSE-tessdata.txt`.
+  Recognition uses the bundled files on the device.

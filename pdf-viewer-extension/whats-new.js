@@ -4,6 +4,9 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.69', ['Search shows results as pages are indexed and zoom retains the previous image while repainting.',
+    'Text reading view, local English OCR for scanned pages, and Markdown export from My Marks are available.',
+    'The webpage dark theme engine loads only when dark mode is needed.']],
   ['0.1.68', ['Fit Width and Fit Page now adapt when the PDF window is resized.',
     'Document Properties displays punctuation and page dimensions correctly.']],
   ['0.1.67', ['PDF text highlighting shows the highlighter beside the caret.',

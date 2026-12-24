@@ -4,6 +4,7 @@
 import * as pdfjs from './vendor/pdfjs/pdf.mjs';
 import {imageRegions} from './smart-dark.js';
 import {SearchTextCache} from './search-text-cache.js';
+import {makeOcrIndex, renderOcrLayer} from './ocr-layer.js';
 
 function markColor(hex, fallback) {
   return /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1).match(/../g).map(n => parseInt(n, 16)) : fallback;
@@ -16,6 +17,7 @@ export class PdfJsEngine {
   constructor() {
     this.document = null;
     this.textCache = new SearchTextCache();
+    this.ocrPages = new Map();
   }
 
   async load(data, {url} = {}) {
@@ -203,11 +205,59 @@ export class PdfJsEngine {
         })).then(links => links.filter(Boolean));
   }
 
+  async hasPageText(pageNumber) {
+    const page = await this.document.getPage(pageNumber);
+    const content = await page.getTextContent();
+    return content.items.some(item => typeof item.str === 'string' && item.str.trim());
+  }
+
+  async setOcrWords(pageNumber, words, scale, pixelRatio) {
+    const page = await this.document.getPage(pageNumber);
+    const viewport = page.getViewport({scale, rotation:page.rotate});
+    this.ocrPages.set(pageNumber, makeOcrIndex(words, viewport, pixelRatio));
+    this.textCache.clear();
+  }
+
+  async getReadingParagraphs(pageNumber) {
+    const ocr = this.ocrPages.get(pageNumber);
+    if (ocr) return [ocr.index.text.trim()];
+    const page = await this.document.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const lines = [];
+    let line;
+    for (const item of content.items) {
+      if (typeof item.str !== 'string') continue;
+      if (!line) {
+        const [,,c,d,x,y] = item.transform;
+        line = {text:'', x, y, height:Math.hypot(c,d) || item.height || 1};
+      }
+      line.text += item.str;
+      if (item.hasEOL) {
+        if (line.text.trim()) lines.push(line);
+        line = null;
+      }
+    }
+    if (line?.text.trim()) lines.push(line);
+    const paragraphs = [];
+    let previous;
+    for (const current of lines) {
+      const close = previous && Math.abs(previous.x - current.x) < current.height * 3 &&
+        Math.abs(previous.y - current.y) < current.height * 2 &&
+        current.height / previous.height > .8 && current.height / previous.height < 1.25;
+      if (close) paragraphs[paragraphs.length - 1] += ' ' + current.text.trim();
+      else paragraphs.push(current.text.trim());
+      previous = current;
+    }
+    return paragraphs;
+  }
+
   async renderTextLayer(pageNumber, container, {scale = 1.25, rotation = 0, signal} = {}) {
     const page = await this.document.getPage(pageNumber);
     signal?.throwIfAborted();
     const viewport = page.getViewport({scale, rotation: (page.rotate + rotation) % 360});
     container.style.setProperty('--total-scale-factor', viewport.scale * viewport.userUnit);
+    const ocr = this.ocrPages.get(pageNumber);
+    if (ocr) return {layer:renderOcrLayer(ocr, container, viewport), ready:Promise.resolve()};
     const layer = new pdfjs.TextLayer({
       textContentSource: page.streamTextContent(),
       container,
@@ -217,40 +267,47 @@ export class PdfJsEngine {
     return {layer, ready};
   }
 
-  async search(query, {signal} = {}) {
+  async searchPage(query, pageNumber, {signal} = {}) {
     const needle = query.trim().replace(/\s+/g, ' ');
     if (!needle) return [];
+    signal?.throwIfAborted();
+    let cached = this.ocrPages.get(pageNumber)?.index || this.textCache.get(pageNumber);
+    if (!cached) {
+      const page = await this.document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      signal?.throwIfAborted();
+      const items = content.items.filter(item => typeof item.str === 'string');
+      let text = '';
+      const ranges = [];
+      for (let index = 0; index < items.length; index++) {
+        const item = items[index];
+        ranges.push({index, start:text.length, end:text.length + item.str.length});
+        text += item.str + (item.hasEOL ? ' ' : '');
+      }
+      cached = {text, ranges};
+      this.textCache.set(pageNumber, cached);
+    }
     const pattern = new RegExp(RegExp.escape(needle), 'giu');
     const matches = [];
+    for (const match of cached.text.matchAll(pattern)) {
+      const end = match.index + match[0].length;
+      const segments = cached.ranges.filter(range =>
+        range.start < end && range.end > match.index && range.start < range.end)
+        .map(range => ({index:range.index, start:Math.max(0, match.index - range.start),
+          end:Math.min(end, range.end) - range.start}));
+      if (segments.length) matches.push({pageNumber, segments});
+    }
+    return matches;
+  }
+
+  async search(query, {signal, onPage} = {}) {
+    const matches = [];
     for (let pageNumber = 1; pageNumber <= this.document.numPages; pageNumber++) {
+      const pageMatches = await this.searchPage(query, pageNumber, {signal});
       signal?.throwIfAborted();
-      let cached = this.textCache.get(pageNumber);
-      if (!cached) {
-        const page = await this.document.getPage(pageNumber);
-        const content = await page.getTextContent();
-        signal?.throwIfAborted();
-        const items = content.items.filter(item => typeof item.str === 'string');
-        let text = '';
-        const ranges = [];
-        let cursor = 0;
-        for (let index = 0; index < items.length; index++) {
-          const item = items[index];
-          ranges.push({index, start: cursor, end: cursor + item.str.length});
-          text += item.str + (item.hasEOL ? ' ' : '');
-          cursor = text.length;
-        }
-        cached = {text, ranges};
-        this.textCache.set(pageNumber, cached);
-      }
-      const {text, ranges} = cached;
-      for (const match of text.matchAll(pattern)) {
-        const end = match.index + match[0].length;
-        const segments = ranges.filter(range =>
-          range.start < end && range.end > match.index && range.start < range.end)
-          .map(range => ({index: range.index, start: Math.max(0, match.index - range.start),
-            end: Math.min(end, range.end) - range.start}));
-        if (segments.length) matches.push({pageNumber, segments});
-      }
+      if (onPage) onPage(pageNumber, pageMatches);
+      else matches.push(...pageMatches);
+      if (pageNumber % 12 === 0) await new Promise(resolve => setTimeout(resolve, 0));
     }
     return matches;
   }
@@ -284,6 +341,7 @@ export class PdfJsEngine {
     this.loadingTask = null;
     this.document = null;
     this.textCache.clear();
+    this.ocrPages.clear();
     await loadingTask?.destroy();
   }
 }

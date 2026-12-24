@@ -454,3 +454,28 @@ body:has(#annotation-tools:not([hidden])) #annotation-save { display: none; }
 
 #annotation-erasers { flex-wrap: wrap; max-width: min(300px, 85vw); }
 #eraser-sizes { flex-basis: 100%; justify-content: center; }
+
+/* A noninteractive bitmap bridges zoom repaint without a white flash. */
+.page canvas.page-render-preview {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  z-index: 1; pointer-events: none; filter: none !important;
+}
+
+:root[data-reading-mode="inverted"] .page canvas.page-render-preview { filter: invert(.93) !important; }
+:root[data-reading-mode="smart-dark"] .page canvas.page-render-preview:not(.dark-preview) {
+  filter: sepia(.2) brightness(.60) !important;
+}
+
+.reader-dialog { width: min(700px, calc(100vw - 32px)); max-height: 88dvh;
+  background: #f5f2ea; color: #242322; border: 0; border-radius: 16px;
+  padding: 20px; box-shadow: 0 12px 44px #0008; }
+.reader-dialog::backdrop { background: #14192090; }
+.reader-dialog h2 { margin: 0 0 8px; font-size: 18px; }
+.reader-dialog p { font-size: 14px; line-height: 1.5; }
+.reader-dialog button { background: #405775; color: white; border-radius: 18px; padding: 7px 12px; }
+.reader-dialog footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.reader-dialog form { display: inline-block; }
+#reading-content { overflow: auto; max-height: 55dvh; padding: 6px 12px;
+  font: 18px/1.65 Georgia, serif; border-block: 1px solid #bbb4a8; }
+#reading-content p { font: inherit; }
+#export-research-notes { display: block; margin: 8px 0; }

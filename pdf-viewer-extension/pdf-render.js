@@ -7,6 +7,15 @@ import {makeDarkCanvas} from './smart-dark.js';
 export function createRenderer({records, activeRenders, annotations, getEngine, getView,
     applyHighlights, goToPage, showFailure, BASE_SCALE}) {
   const smartCache = new Map();
+  const previews = new Map();
+
+  function clearPreview(page) {
+    const canvas = previews.get(page);
+    if (!canvas) return;
+    canvas.remove();
+    canvas.width = canvas.height = 0;
+    previews.delete(page);
+  }
   const SMART_CACHE_PIXELS = 8_000_000;
 
   initReadingModes(mode => {
@@ -88,6 +97,7 @@ export function createRenderer({records, activeRenders, annotations, getEngine, 
       await painted;
       if (!signal.aborted) document.querySelector('#pdf-loading').hidden = true;
       if (!signal.aborted) {
+        clearPreview(pageElement);
         active.painted = {options, rendered};
         if (document.documentElement.dataset.readingMode === 'smart-dark') {
           prepareSmartDark(pageElement, active);
@@ -139,9 +149,23 @@ export function createRenderer({records, activeRenders, annotations, getEngine, 
     if (!signal.aborted) console.warn('Could not load PDF ' + layer, error);
   }
 
-  function releasePage(pageElement) {
+  function releasePage(pageElement, {keepPreview = false} = {}) {
     const active = activeRenders.get(pageElement);
+    if (!keepPreview) clearPreview(pageElement);
     if (!active) return;
+    // Keep the last completed bitmap while a same-rotation zoom is repainting.
+    if (keepPreview && active.painted?.options.rotation === getView().rotation) {
+      clearPreview(pageElement);
+      const preview = document.createElement('canvas');
+      const source = document.documentElement.dataset.readingMode === 'smart-dark' && active.darkCanvas || active.canvas;
+      preview.width = source.width;
+      preview.height = source.height;
+      preview.getContext('2d').drawImage(source, 0, 0);
+      preview.className = 'page-render-preview';
+      if (source === active.darkCanvas) preview.classList.add('dark-preview');
+      pageElement.append(preview);
+      previews.set(pageElement, preview);
+    }
     active.controller.abort();
     active.renderTask?.cancel();
     active.textLayer?.cancel();

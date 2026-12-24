@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
-const framework = ['vendor/darkreader/darkreader.js', 'vendor/darkreader/site-fixes.js',
-  'web-dark.js', 'laser-trail.js', 'web-page.js'];
+const basic = ['laser-trail.js', 'web-page.js'];
+const darkEngine = ['vendor/darkreader/darkreader.js', 'vendor/darkreader/site-fixes.js', 'web-dark.js'];
 
-export async function loadWebTools(target) {
+// Load the larger dark theme engine only for pages that request it.
+export async function loadWebTools(target, {dark = false} = {}) {
   const [check] = await chrome.scripting.executeScript({
-    target, injectImmediately: true, func: () => typeof globalThis.paperTouchPage === 'function' &&
-      typeof globalThis.paperTouchLaser === 'function',
+    target, injectImmediately: true, func: () => ({
+      basic: typeof globalThis.paperTouchPage === 'function',
+      dark: Boolean(globalThis.paperTouchDark),
+    }),
   });
-  if (!check.result) {
+  const files = [...(dark && !check.result.dark ? darkEngine : []),
+    ...(!check.result.basic ? basic : [])];
+  if (files.length) {
     await chrome.scripting.executeScript({
-      target: {tabId: target.tabId, documentIds:[check.documentId]}, injectImmediately: true, files:framework,
+      target: {tabId: target.tabId, documentIds:[check.documentId]}, injectImmediately: true, files,
     });
   }
 }

@@ -67,8 +67,8 @@
     if (mode === 'dark' && !globalThis.paperTouchDark?.isActive() && usesNativeDark()) {
       mode = 'normal';
     }
-    if (mode !== 'normal' && !globalThis.paperTouchPage) {
-      const result = await chrome.runtime.sendMessage({type:'paperTouch-load-web-tools'});
+    if (mode !== 'normal' && (!globalThis.paperTouchPage || (mode === 'dark' && !globalThis.paperTouchDark))) {
+      const result = await chrome.runtime.sendMessage({type:'paperTouch-load-web-tools', dark:mode === 'dark'});
       if (result?.error) throw new Error(result.error);
     }
     if (requested === revision) {

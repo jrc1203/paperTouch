@@ -621,8 +621,8 @@
     reconnectLayers();
     if (command === 'init') init(value);
     if (command === 'dark-settings') {
-      dark = globalThis.paperTouchDark.sanitize(value);
-      if (mode === 'dark') globalThis.paperTouchDark.apply(dark);
+      dark = globalThis.paperTouchDark?.sanitize(value) ?? value;
+      if (mode === 'dark') globalThis.paperTouchDark?.apply(dark);
     }
     if (command === 'global-mode') {
       disabled = Boolean(value.disabled);
@@ -633,7 +633,7 @@
       } else {
         host.style.removeProperty('display');
       }
-      dark = globalThis.paperTouchDark.sanitize(value.dark);
+      dark = globalThis.paperTouchDark?.sanitize(value.dark) ?? value.dark;
     }
     if (command === 'paper' || command === 'global-mode') {
       const settings = command === 'paper' ? value : value.paper ?? null;

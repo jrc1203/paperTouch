@@ -259,7 +259,8 @@ export function createAnnotations(list, panel, status, onChange) {
         rects.push(...part.getClientRects());
         preview.push(part.toString());
       }
-      const text = preview.join(' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+      const text = preview.join(' ').replace(/\s+/g, ' ').trim().slice(0, 4000);
+      let firstLine = true;
       // PDF text spans can return overlapping boxes on the same line.
       const lines = [];
       for (const rect of rects.sort((a, b) => a.left - b.left)) {
@@ -288,7 +289,8 @@ export function createAnnotations(list, panel, status, onChange) {
         const points = [[left, middle - half], [right, middle - half],
           [right, middle + half], [left, middle + half]]
           .map(([x, y]) => point(bounds, x, y, angle));
-        groups.push({kind: 'highlight', page, points, text, color: brush.highlight.color});
+        groups.push({kind: 'highlight', page, points, text:firstLine ? text : '', color: brush.highlight.color});
+        firstLine = false;
       }
     }
     if (!groups.length) return;

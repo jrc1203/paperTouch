@@ -99,6 +99,14 @@ Text selection starts in **Red** on webpages and PDFs. Switch to **Black** or **
 
 Open a PDF in Chrome. Click the pinned ρaperτouch icon to choose a PDF reading mode or adjust Paper presets and settings. Use the viewer toolbar for find and markup. The sketch button opens the annotation controls. The save button in that tray saves a separate annotated PDF.
 
+For a scanned page, open the viewer’s three-dot menu and choose **Recognize page text (OCR)**.
+English recognition runs locally for the current page. Recognized text can be searched
+and selected until the document closes. Recognition can contain mistakes.
+
+Choose **Text reading view** from the same menu for a reflowed text-only view.
+Reading order can vary on columns and equations. Open **My Marks** in the sidebar
+and choose **Export notes (.md)** to save page-grouped highlights and pen-mark labels.
+
 ### 🌙 Theme a webpage
 
 Open a regular webpage and click **ρaperτouch** in Chrome’s toolbar.
