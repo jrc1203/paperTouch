@@ -4,6 +4,8 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.68', ['Fit Width and Fit Page now adapt when the PDF window is resized.',
+    'Document Properties displays punctuation and page dimensions correctly.']],
   ['0.1.67', ['PDF text highlighting shows the highlighter beside the caret.',
     'Pen color follows the selected ink. The eraser offers five visual area sizes.']],
   ['0.1.66', ['Navigate using printed PDF page labels. Enter # before a physical page number to jump by file position.',

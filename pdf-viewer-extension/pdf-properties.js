@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Author: JoyRC
+export function formatPageDimensions(pageSize) {
+  if (!pageSize) return null;
+  return `${(pageSize.width / 72).toFixed(2)} \u00d7 ${(pageSize.height / 72).toFixed(2)} in` +
+    (pageSize.width >= pageSize.height ? ' (landscape)' : ' (portrait)');
+}
+
 export function initProperties(getDocumentState) {
   const propertiesDialog = document.querySelector('#document-properties');
   document.querySelector('#show-document-properties').addEventListener('click', async () => {
@@ -13,8 +19,7 @@ export function initProperties(getDocumentState) {
     ]);
     const size = originalBytes.byteLength;
     const formattedSize = size >= 1e6 ? `${(size / 1e6).toFixed(1)} MB` : `${(size / 1e3).toFixed(1)} KB`;
-    const dimensions = pageSize ? `${(pageSize.width / 72).toFixed(2)} Ã— ${(pageSize.height / 72).toFixed(2)} in` +
-        (pageSize.width >= pageSize.height ? ' (landscape)' : ' (portrait)') : null;
+    const dimensions = formatPageDimensions(pageSize);
     const groups = [
       [['File name', fileName], ['File size', formattedSize]],
       [['Title', info.Title], ['Author', info.Author], ['Subject', info.Subject], ['Keywords', info.Keywords],
@@ -45,7 +50,7 @@ export function initProperties(getDocumentState) {
         const term = document.createElement('dt');
         const description = document.createElement('dd');
         term.textContent = label;
-        description.textContent = value || 'â€”';
+        description.textContent = value || '\u2014';
         group.append(term, description);
       }
       details.append(group);

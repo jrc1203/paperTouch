@@ -134,6 +134,21 @@ new ResizeObserver(placeToolbarPanels).observe(toolbar);
 toolbar.addEventListener('transitionend', placeToolbarPanels);
 window.addEventListener('resize', placeToolbarPanels);
 
+// Refit after the viewport or sidebar changes size. Debounce the sidebar
+// transition so a large document is not rendered on every frame.
+let lastPageViewport;
+let refitTimer;
+new ResizeObserver(() => {
+  const size = `${list.clientWidth}x${list.clientHeight}`;
+  if (size === lastPageViewport) return;
+  lastPageViewport = size;
+  clearTimeout(refitTimer);
+  if (!fitMode || !records.size || !list.clientWidth || !list.clientHeight) return;
+  refitTimer = setTimeout(() => {
+    if (fitMode) fitPage(fitMode === 'width').catch(console.warn);
+  }, 120);
+}).observe(list);
+
 const observer = new IntersectionObserver(entries => {
   for (const entry of entries) {
     if (entry.isIntersecting) {
