@@ -51,11 +51,10 @@ export function initReadingModes(onChange) {
 
 export function paperGrain(pageNumber) {
   const seed = (pageNumber * 7919) % 65521;
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">' +
-      '<filter id="grain" color-interpolation-filters="sRGB">' +
-      '<feTurbulence type="fractalNoise" baseFrequency=".68" numOctaves="3" seed="' +
-      seed + '" stitchTiles="stitch"/></filter>' +
-      '<rect width="256" height="256" filter="url(#grain)"/></svg>';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150">' +
+      '<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".65" ' +
+      'numOctaves="3" stitchTiles="stitch" seed="' + seed + '"/></filter>' +
+      '<rect width="100%" height="100%" filter="url(#grain)"/></svg>';
   return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
 }
 

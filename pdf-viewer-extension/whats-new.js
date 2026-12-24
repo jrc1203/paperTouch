@@ -4,6 +4,8 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.63', ['PDF laser marks follow their pages and fade independently.',
+    'PDF paper grain uses the webpage texture scale while retaining page wear controls.']],
   ['0.1.62', ['Enable or pause paperTouch per website without losing its reading mode.',
     'Choose Global or This website with the compact switch. Collapse or reopen the markup toolbar from its bottom handle.']],
   ['0.1.61', ['Switch between Global and This website above the four modes. Switching back removes the site override.',

@@ -201,7 +201,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 }
 :root[data-reading-mode="paper"] .page::after {
   background-image: var(--paper-grain, none);
-  background-size: 44% auto;
+  background-size: 150px 150px;
   opacity: var(--paper-grain-opacity, .22);
 }
 #viewer-options {
@@ -431,3 +431,14 @@ body:has(#annotation-tools:not([hidden])) #annotation-save { display: none; }
   padding: 5px 8px; cursor: pointer; }
 
 #mark-list ul { padding-inline-start: 18px; margin: 4px 0 8px; overflow-wrap: anywhere; }
+
+/* Temporary laser strokes live inside the page and never intercept input. */
+.page-laser {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 6;
+}
