@@ -112,7 +112,7 @@ export function initOutput({records, annotations, status, getDocumentState}) {
     }
 
     try {
-      status.textContent = 'Preparing printâ€¦';
+      status.textContent = 'Preparing print…';
       const marks = annotations.getMarks().filter(mark => mark.page >= first && mark.page <= last);
       let printEngine = engine;
       if (marks.length) {
@@ -138,10 +138,10 @@ export function initOutput({records, annotations, status, getDocumentState}) {
         const image = new Image();
         image.src = url;
         output.append(image);
-        status.textContent = `Preparing printâ€¦ ${index + 1}/${pageCount}`;
+        status.textContent = `Preparing print… ${index + 1}/${pageCount}`;
       }
-      // Decode the first sheet before opening print; Chrome loads the remaining images.
-      await output.firstElementChild?.decode();
+      // Wait for every sheet so print preview cannot capture unfinished images.
+      await Promise.all(Array.from(output.children, image => image.decode()));
       document.body.classList.add('print-ready');
       window.addEventListener('afterprint', cleanup, {once: true});
       window.print();

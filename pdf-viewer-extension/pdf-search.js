@@ -58,7 +58,7 @@ export function createSearch({records, activeRenders, getEngine, goToPage, setPr
   async function runSearch(signal) {
     const query = findQuery.value.trim();
     if (!query || !records.size) return;
-    findCount.textContent = 'Searchingâ€¦';
+    findCount.textContent = 'Searching…';
     const results = await getEngine().search(query, {signal});
     if (signal.aborted) return;
     searchMatches = results;

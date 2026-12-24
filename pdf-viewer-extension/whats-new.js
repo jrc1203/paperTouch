@@ -4,6 +4,8 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.64', ['Print preview waits for every prepared page to decode.',
+    'Search and print status messages display their punctuation correctly.']],
   ['0.1.63', ['PDF laser marks follow their pages and fade independently.',
     'PDF paper grain uses the webpage texture scale while retaining page wear controls.']],
   ['0.1.62', ['Enable or pause paperTouch per website without losing its reading mode.',
