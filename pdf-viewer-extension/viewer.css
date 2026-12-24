@@ -367,7 +367,7 @@ input { height: 30px; border: 1px solid #5f6368; border-radius: 3px;
 #pages[data-annotation-tool="highlight"] { cursor: var(--highlight-cursor); }
 #pages[data-annotation-tool="highlight"] .annotation-layer { pointer-events: auto; touch-action: none; }
 #pages[data-annotation-tool="highlight"] .textLayer { z-index: 3; pointer-events: none; }
-#pages[data-annotation-tool="highlight"] .textLayer span { pointer-events: auto; cursor: text; }
+#pages[data-annotation-tool="highlight"] .textLayer span { pointer-events: auto; cursor: var(--highlight-text-cursor, text); }
 #pages[data-annotation-tool="highlight"] .pdf-link { pointer-events: none; }
 #annotation-tools .highlighter-body { fill: var(--highlight-color, #ffd442); stroke: #27292d; }
 #pages[data-annotation-tool="delete"] .annotation-layer { z-index: 4; pointer-events: auto; touch-action: none; }
@@ -442,3 +442,15 @@ body:has(#annotation-tools:not([hidden])) #annotation-save { display: none; }
   pointer-events: none;
   z-index: 6;
 }
+
+/* Brush colors and eraser area previews follow the selected tools. */
+#annotation-tools .pen-body { fill: var(--pen-color, #000); }
+#eraser-sizes { display: flex; gap: 3px; }
+.eraser-preset span { display: block; width: calc(var(--radius) * 1.5px);
+  height: calc(var(--radius) * 1.5px); margin: auto; border: 1px solid currentColor;
+  border-radius: 50%; background: #ffffff24; }
+#eraser-sizes button[aria-pressed="true"] { background: #49566a; }
+#pages[data-annotation-tool="delete"] .annotation-layer { cursor: var(--eraser-area-cursor, crosshair); }
+
+#annotation-erasers { flex-wrap: wrap; max-width: min(300px, 85vw); }
+#eraser-sizes { flex-basis: 100%; justify-content: center; }

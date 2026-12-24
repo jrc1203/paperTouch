@@ -96,6 +96,7 @@ export function createAnnotations(list, panel, status, onChange) {
   const colors = panel.querySelector('#annotation-colors');
   const erasers = panel.querySelector('#annotation-erasers');
   const saveButton = panel.querySelector('#annotation-export');
+  const pen = panel.querySelector('button[data-tool=pen]');
   const highlighter = panel.querySelector('[data-tool="highlight"]');
   let eraserMode = 'whole';
   let eraserRadius = 6;
@@ -311,10 +312,18 @@ export function createAnnotations(list, panel, status, onChange) {
     icon.setAttribute('stroke-width', '1.6');
     icon.setAttribute('stroke-linejoin', 'round');
     icon.querySelector('path').setAttribute('fill', color);
+    // Keep the text caret visible over text, with the selected highlighter beside it.
+    const textIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="34" height="24" viewBox="0 0 34 24">' +
+      '<path d="M3 3h8M7 3v18m-4 0h8" fill="none" stroke="#20242b" stroke-width="2"/>' +
+      '<g transform="translate(13 6) scale(.7)" fill="none" stroke="#252a30" stroke-width="1.6">' +
+      icon.innerHTML + '</g></svg>';
+    list.style.setProperty('--highlight-text-cursor',
+        `url("data:image/svg+xml,${encodeURIComponent(textIcon)}") 7 12, text`);
     list.style.setProperty('--highlight-cursor',
         `url("data:image/svg+xml,${encodeURIComponent(icon.outerHTML)}") 4 21, crosshair`);
   }
   updateHighlighter();
+  pen.style.setProperty("--pen-color", brush.pen.color);
 
   function selectTool(next) {
     mode = next;
@@ -362,6 +371,7 @@ export function createAnnotations(list, panel, status, onChange) {
       swatch.addEventListener('click', () => {
         brush[tool].color = color;
         if (tool === 'highlight') updateHighlighter();
+        if (tool === 'pen') pen.style.setProperty('--pen-color', brush.pen.color);
         colorToggle.style.setProperty('--swatch', color);
         for (const option of colors.children) option.setAttribute('aria-pressed', String(option === swatch));
         showPicker(null);
@@ -401,9 +411,33 @@ export function createAnnotations(list, panel, status, onChange) {
       selectTool(button.dataset.tool === mode ? 'read' : button.dataset.tool);
     });
   }
-  erasers.querySelector('select').addEventListener('change', event => {
-    eraserRadius = Number(event.target.value);
-  });
+  const eraserSizes = erasers.querySelector('#eraser-sizes');
+  const radii = [2, 4, 6, 9, 12];
+  function updateEraserCursor() {
+    const diameter = eraserRadius * 2 + 4;
+    const center = diameter / 2;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${diameter}" height="${diameter}"><circle cx="${center}" cy="${center}" r="${eraserRadius}" fill="white" fill-opacity=".18" stroke="#20242b" stroke-width="1.5"/></svg>`;
+    list.style.setProperty('--eraser-area-cursor',
+        `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${center} ${center}, crosshair`);
+  }
+  for (const radius of radii) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon-button eraser-preset';
+    button.title = `Eraser radius ${radius}px`;
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-pressed', String(radius === eraserRadius));
+    const circle = document.createElement('span');
+    circle.style.setProperty('--radius', radius);
+    button.append(circle);
+    button.addEventListener('click', () => {
+      eraserRadius = radius;
+      updateEraserCursor();
+      for (const item of eraserSizes.children) item.setAttribute('aria-pressed', String(item === button));
+    });
+    eraserSizes.append(button);
+  }
+  updateEraserCursor();
   for (const option of erasers.querySelectorAll('[data-erase]')) {
     option.addEventListener('click', () => {
       eraserMode = option.dataset.erase;

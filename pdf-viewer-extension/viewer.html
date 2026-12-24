@@ -90,7 +90,7 @@
     </header>
     <template id="annotation-panel-template"><section id="annotation-tools" hidden aria-label="Annotations">
       <button class="icon-button" type="button" data-tool="pen" aria-pressed="false" title="Draw with pen" aria-label="Draw with pen">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 2-7L16 3l5 5L11 18zM4 20l5-5m5-10 5 5"/><circle cx="9" cy="15" r="1"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pen-body" d="m4 20 2-7L16 3l5 5L11 18z"/><path d="M4 20l5-5m5-10 5 5"/><circle cx="9" cy="15" r="1"/></svg>
       </button>
       <button class="icon-button" type="button" data-tool="highlight" aria-pressed="false" title="Highlighter" aria-label="Highlighter">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="highlighter-body" d="M6 15 16 4q1-1 2 0l3 3q1 1 0 2L11 20Z"/><path d="m6 15-2 4 3 2 4-1m3-11 3 3"/></svg>
@@ -104,9 +104,7 @@
       <div id="annotation-erasers" class="annotation-picker" role="group" aria-label="Eraser mode" hidden>
         <button type="button" data-erase="whole" aria-pressed="true">Whole mark</button>
         <button type="button" data-erase="area" aria-pressed="false">Touched area</button>
-        <label>Eraser size <select aria-label="Eraser size">
-          <option value="3">Small</option><option value="6" selected>Medium</option><option value="12">Large</option>
-        </select></label>
+        <div id="eraser-sizes" role="group" aria-label="Eraser area size"></div>
       </div>
       <div id="annotation-style" hidden>
         <button id="annotation-size-toggle" class="icon-button" type="button" title="Thickness"
