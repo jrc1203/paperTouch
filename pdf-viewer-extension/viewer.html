@@ -6,11 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ρaperτouch</title>
     <link rel="stylesheet" href="viewer.css">
+    <link rel="stylesheet" href="reading-aids.css">
     <link rel="stylesheet" href="selection.css">
     <script src="selection.js" defer></script>
     <script type="module" src="viewer.js"></script>
   </head>
   <body>
+    <button id="skip-to-pages" type="button">Skip to PDF pages</button>
     <header class="toolbar">
       <div id="pdf-loading" role="progressbar" aria-label="Loading PDF"><span></span></div>
       <div class="toolbar-start">
@@ -121,6 +123,7 @@
       <label class="menu-setting"><input id="annotation-recovery" type="checkbox"> Restore annotation drafts</label>
       <hr>
       <button id="presentation" type="button" popovertarget="viewer-options" popovertargetaction="hide">Present</button>
+      <button id="reading-ruler" type="button" aria-pressed="false" title="Move with the pointer or Alt + Up and Down">Reading underline</button>
       <button id="show-reading-view" type="button">Text reading view</button>
       <button id="show-ocr" type="button">Recognize page text (OCR)</button>
       <button id="show-document-properties" type="button">Document Properties</button>
@@ -130,7 +133,19 @@
     <dialog id="reading-view" class="reader-dialog" aria-labelledby="reading-title">
       <h2 id="reading-title">Text reading view</h2>
       <p>Text order can differ from the original page, especially in columns and equations.</p>
-      <article id="reading-content" tabindex="0"></article>
+      <div class="reading-preferences" role="group" aria-label="Text appearance">
+        <label for="reading-size">Text size <output for="reading-size"></output></label>
+        <input id="reading-size" type="range" min="14" max="32" step="1" value="18">
+        <label for="reading-spacing">Line spacing <output for="reading-spacing"></output></label>
+        <input id="reading-spacing" type="range" min="120" max="220" step="5" value="165">
+        <label for="reading-order">Reading order</label>
+        <select id="reading-order">
+          <option value="document">PDF order</option>
+          <option value="position">Top to bottom</option>
+        </select>
+        <button id="reading-reset" type="button">Reset text appearance</button>
+      </div>
+      <article id="reading-content" tabindex="0" aria-label="Page text"></article>
       <footer>
         <button id="reading-previous" type="button">Previous</button>
         <span id="reading-page" aria-live="polite"></span>
@@ -170,7 +185,7 @@
         <div id="thumbnail-panel"></div>
         <div id="outline-panel" hidden></div>
       </aside>
-      <main id="pages" aria-label="PDF pages"></main>
+      <main id="pages" tabindex="0" aria-label="PDF pages"></main>
     </div>
     <dialog id="print-range" aria-labelledby="print-range-title">
       <form method="dialog">

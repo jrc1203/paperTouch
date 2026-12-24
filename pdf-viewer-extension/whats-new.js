@@ -4,6 +4,10 @@ import {compareVersions} from './update-source.js';
 
 // Add the next version and its user-facing changes here before tagging.
 const releases = [
+  ['0.1.70', ['Turn on the optional reading underline from the PDF menu. Move it with the pointer or Alt + Up/Down.',
+    'Text reading view now remembers text size, line spacing and reading order.',
+    'PDF pen and highlighter colors and thicknesses are remembered. Paper presets show their active state.',
+    'Keyboard navigation includes a skip-to-pages control, clearer focus, and reduced-motion support.']],
   ['0.1.69', ['Search shows results as pages are indexed and zoom retains the previous image while repainting.',
     'Text reading view, local English OCR for scanned pages, and Markdown export from My Marks are available.',
     'The webpage dark theme engine loads only when dark mode is needed.']],

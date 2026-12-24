@@ -103,6 +103,23 @@ export function createAnnotations(list, panel, status, onChange) {
   const brush = {highlight: {color: '#ffd442', size: 3}, pen: {color: '#000000', size: 2}};
   let needsExport = false;
   let rememberDrafts = false;
+  let brushEdited = false;
+  function saveBrushes() {
+    brushEdited = true;
+    chrome.storage.local.set({pdfBrushPreferences: brush}).catch(console.warn);
+  }
+  // Accept only values offered by the current tool palettes.
+  chrome.storage.local.get('pdfBrushPreferences').then(({pdfBrushPreferences}) => {
+    if (brushEdited || !pdfBrushPreferences) return;
+    for (const tool of ['pen', 'highlight']) {
+      const saved = pdfBrushPreferences[tool];
+      if (PALETTES[tool].some(([, color]) => color === saved?.color)) brush[tool].color = saved.color;
+      if (Number.isInteger(saved?.size) && saved.size >= 1 && saved.size <= 5) brush[tool].size = saved.size;
+    }
+    pen.style.setProperty('--pen-color', brush.pen.color);
+    updateHighlighter();
+    if (brush[mode]) selectTool(mode);
+  }).catch(console.warn);
 
   function warnBeforeLeaving(event) {
     event.preventDefault();
@@ -354,6 +371,7 @@ export function createAnnotations(list, panel, status, onChange) {
       preset.setAttribute('aria-pressed', String(size === brush[tool].size));
       preset.addEventListener('click', () => {
         brush[tool].size = size;
+        saveBrushes();
         sizeToggle.style.setProperty('--preset', size);
         for (const option of sizes.children) option.setAttribute('aria-pressed', String(option === preset));
         showPicker(null);
@@ -372,6 +390,7 @@ export function createAnnotations(list, panel, status, onChange) {
       swatch.style.setProperty('--swatch', color);
       swatch.addEventListener('click', () => {
         brush[tool].color = color;
+        saveBrushes();
         if (tool === 'highlight') updateHighlighter();
         if (tool === 'pen') pen.style.setProperty('--pen-color', brush.pen.color);
         colorToggle.style.setProperty('--swatch', color);

@@ -218,7 +218,7 @@ export class PdfJsEngine {
     this.textCache.clear();
   }
 
-  async getReadingParagraphs(pageNumber) {
+  async getReadingParagraphs(pageNumber, order = 'document') {
     const ocr = this.ocrPages.get(pageNumber);
     if (ocr) return [ocr.index.text.trim()];
     const page = await this.document.getPage(pageNumber);
@@ -238,6 +238,10 @@ export class PdfJsEngine {
       }
     }
     if (line?.text.trim()) lines.push(line);
+    // Some PDFs store lines in an unusual order. Offer a spatial alternative
+    // while keeping the PDF's own order as the default for columns and tables.
+    if (order === 'position') lines.sort((a, b) =>
+      Math.abs(a.y - b.y) > Math.min(a.height, b.height) * .45 ? b.y - a.y : a.x - b.x);
     const paragraphs = [];
     let previous;
     for (const current of lines) {

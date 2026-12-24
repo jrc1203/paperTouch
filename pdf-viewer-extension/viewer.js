@@ -12,6 +12,7 @@ import {initOutput} from './pdf-output.js';
 import {initLaser} from './pdf-laser.js';
 import {initOcr} from './pdf-ocr.js';
 import {initReadingView} from './reading-view.js';
+import {initReadingRuler} from './reading-ruler.js';
 import {initResearchNotes} from './research-notes.js';
 import {initAdaptiveRendering} from './adaptive-render.js';
 import {MAX_VIEWER_PAGES, PdfLimitError, readPdfStream} from './pdf-stream.js';
@@ -21,6 +22,7 @@ document.querySelector('.workspace').append(
     document.querySelector('#annotation-panel-template').content.cloneNode(true));
 
 const list = document.querySelector('#pages');
+document.querySelector('#skip-to-pages').addEventListener('click', () => list.focus());
 const status = document.querySelector('#status');
 const title = document.querySelector('#title');
 const fallbackButton = document.querySelector('#fallback');
@@ -67,6 +69,7 @@ const {renderPage, releasePage} = createRenderer({records, activeRenders, annota
   getView: () => ({zoom, rotation}), applyHighlights: search.applyHighlights, goToPage, showFailure, BASE_SCALE});
 initAdaptiveRendering({list, visiblePages, records, renderPage, releasePage});
 initReadingView({getState:getDocumentState, goToPage});
+initReadingRuler({list, getState:getDocumentState});
 initResearchNotes({getMarks:annotations.getMarks, getState:getDocumentState});
 initOcr({getState:getDocumentState, onRecognized(pageNumber) {
   const page = list.querySelector('[data-page-number="' + pageNumber + '"]');
@@ -82,7 +85,9 @@ function scheduleProgressSave() {
   const current = list.querySelector(`.page[data-page-number="${currentPage}"]`);
   const offset = current ? (list.getBoundingClientRect().top - current.getBoundingClientRect().top)
     / Math.max(1, current.offsetHeight) : 0;
-  const progress = {page: currentPage, offset: presentationState ? 0 : Math.max(0, offset), zoom: presentationState?.zoom ?? zoom, manualZoom,
+  const horizontal = list.scrollLeft / Math.max(1, list.scrollWidth - list.clientWidth);
+  const progress = {page: currentPage, offset: presentationState ? 0 : Math.max(0, offset),
+    horizontal: presentationState ? 0 : Math.max(0, Math.min(1, horizontal)), zoom: presentationState?.zoom ?? zoom, manualZoom,
     fit: presentationState ? presentationState.fit : fitMode, zoomDpi: 300,
     book: bookButton.getAttribute('aria-pressed') === 'true',
     spread: presentationState?.spread ?? list.classList.contains('two-page')};
@@ -490,7 +495,7 @@ function turnBookPage(direction, animate = true) {
     {transform: `perspective(1500px) rotateY(${-direction * 18}deg) skewY(${direction * 1.5}deg)`,
       clipPath: fold, filter: 'brightness(.9)', offset: .22},
     {transform: `perspective(1500px) rotateY(${-direction * 90}deg)`, filter: 'brightness(.65)', opacity: 0},
-  ], {duration: 530, easing: 'ease-in-out'});
+  ], {duration: 560, easing: 'cubic-bezier(.35, .05, .2, 1)'});
   pageTurn.finished.catch(() => {}).then(() => mask.remove());
 }
 
@@ -763,6 +768,9 @@ async function openPdf() {
         list.scrollTop += page.getBoundingClientRect().top - list.getBoundingClientRect().top
           + page.offsetHeight * Math.min(1, saved.offset);
       }
+    }
+    if (Number.isFinite(saved?.horizontal) && saved.horizontal > 0 && !saved.fit) {
+      list.scrollLeft = Math.min(1, saved.horizontal) * Math.max(0, list.scrollWidth - list.clientWidth);
     }
     navigation.createThumbnails(metadata.pageCount);
     document.querySelector('#my-bookmarks').disabled = !fileProgressKey;

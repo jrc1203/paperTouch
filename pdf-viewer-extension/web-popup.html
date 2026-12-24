@@ -55,7 +55,7 @@
     <section id="paper-settings" hidden aria-label="Paper mode settings">
       <h2>Paper mode settings</h2>
       <p>Presets switch the PDF to Paper mode. These adjustments apply only to Paper.</p>
-      <div class="paper-presets" aria-label="Paper presets">
+      <div class="paper-presets" role="group" aria-label="Paper presets">
         <button type="button" data-paper-preset="clean">Clean</button>
         <button type="button" data-paper-preset="warm">Warm</button>
         <button type="button" data-paper-preset="aged">Aged</button>
@@ -64,6 +64,7 @@
       <input id="paper-tint" type="range" min="0" max="150" value="100">
       <label for="paper-grain">Paper grain <output for="paper-grain">22%</output></label>
       <input id="paper-grain" type="range" min="0" max="100" value="22">
+      <details class="paper-details"><summary>Page wear details</summary>
       <label for="paper-marks">Age marks <output for="paper-marks">25%</output></label>
       <input id="paper-marks" type="range" min="0" max="100" value="25">
       <label for="paper-nicks">Edge nicks <output for="paper-nicks">30%</output></label>
@@ -72,6 +73,7 @@
       <input id="paper-burn" type="range" min="0" max="100" value="6">
       <label for="paper-fold">Folded corners <output for="paper-fold">0%</output></label>
       <input id="paper-fold" type="range" min="0" max="100" value="0">
+      </details>
       <button id="paper-defaults" type="button">Reset to defaults</button>
     </section>
   </fieldset>

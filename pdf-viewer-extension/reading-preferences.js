@@ -33,9 +33,20 @@ export function watchPaperAppearance() {
   }).catch(console.warn);
 }
 
+export function matchingPaperPreset(values, presets) {
+  return Object.keys(presets).find(name => presets[name].length === values.length &&
+    presets[name].every((value, index) => value === values[index])) ?? null;
+}
+
 export function initPaperSettings(panel, activatePaper) {
   const storage = chrome.storage.local;
   const resetControls = [];
+  const inputs = settings.map(({id}) => panel.querySelector('#' + id));
+  const presetButtons = [...panel.querySelectorAll('[data-paper-preset]')];
+  function showPreset() {
+    const name = matchingPaperPreset(inputs.map(input => input.valueAsNumber), presets);
+    for (const button of presetButtons) button.setAttribute('aria-pressed', String(button.dataset.paperPreset === name));
+  }
   for (const {id, key, fallback} of settings) {
     const input = panel.querySelector('#' + id);
     const output = panel.querySelector('output[for="' + input.id + '"]');
@@ -43,6 +54,7 @@ export function initPaperSettings(panel, activatePaper) {
     function apply(value) {
       input.value = Number.isFinite(value) ? value : fallback;
       output.value = input.value + '%';
+      showPreset();
     }
     resetControls.push(value => {
       edited = true;
@@ -73,7 +85,8 @@ export function initPaperSettings(panel, activatePaper) {
     storage.set(Object.fromEntries(settings.map(({key}, index) => [key, values[index]])))
         .catch(error => console.warn('Could not save paper preset', error));
   }
-  for (const button of panel.querySelectorAll('[data-paper-preset]')) {
+  showPreset();
+  for (const button of presetButtons) {
     button.addEventListener('click', () => {
       applyPreset(presets[button.dataset.paperPreset]);
       activatePaper();
